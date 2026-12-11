@@ -1,0 +1,50 @@
+# RestoreJury
+
+Restores your database backups on a schedule, checks the data, and records a pass or fail verdict.
+
+## The problem
+
+A backup job that ends in "Completed" only proves that a file was written. Teams find out that the dump is truncated,
+the key is missing or the data is three weeks old on the day they need it. Restore tests fix that, but they are
+manual, so they are skipped, and nobody can show an auditor when the last one passed.
+
+## What makes it different
+
+- Tests the database, not only the volume: each trial runs your own SQL checks on the restored data
+- Measures the two numbers that matter: recovery time, and the age of the newest restored row
+- Every trial runs in a throwaway namespace with no network path to production
+- Verdicts are hash-chained, so a changed or deleted result is detectable
+- One resource for PostgreSQL and MySQL, whichever tool wrote the dump
+
+## Status
+
+Planning. No code yet, so everything above describes the goal. The tasks for each milestone are in
+[docs/roadmap.md](docs/roadmap.md).
+
+| Milestone | Target | Result |
+| --- | --- | --- |
+| M1 MVP: one PostgreSQL trial | 2027-01-17 | Restore a `pg_dump` file from S3-compatible storage on kind and report a verdict in the resource status. |
+| M2 MySQL, schedules and measurements | 2027-01-31 | Trials run by themselves and report numbers. |
+| M3 Evidence store and API | 2027-02-14 | Results outlive the cluster resources. |
+| M4 Dashboard and notifications | 2027-02-28 | See at a glance which databases are recoverable. |
+| M5 Packaging and v1.0.0 | 2027-03-14 | Someone else can install it from Artifact Hub. |
+
+## Stack
+
+Java 21, Spring Boot 4, Java Operator SDK 5, PostgreSQL, Flyway, React, TypeScript, Vite, Testcontainers, Helm, kind,
+GitHub Actions.
+
+Planned [Artifact Hub](https://artifacthub.io) listings: Helm chart, OLM operator.
+
+## Out of scope
+
+Taking backups, restoring into production, whole-cluster recovery, databases other than PostgreSQL and MySQL before
+v1.0.0.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Report security problems as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache-2.0](LICENSE).
