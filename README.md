@@ -19,7 +19,8 @@ manual, so they are skipped, and nobody can show an auditor when the last one pa
 ## Status
 
 The Java and web build foundation and validated Kubernetes resources are in place. Restore execution is under
-development. The tasks for each milestone are in [docs/roadmap.md](docs/roadmap.md).
+development. The backup fetcher streams S3-compatible objects and publishes the local file only after SHA-256
+verification. The tasks for each milestone are in [docs/roadmap.md](docs/roadmap.md).
 
 ### Local development
 

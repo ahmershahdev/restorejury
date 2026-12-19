@@ -10,7 +10,7 @@ status.
 
 - [x] Maven multi-module skeleton with the wrapper, formatting, unit tests and CI
 - [x] `RestoreTrial` and `TrialRun` resources with schema validation
-- [ ] Fetch a dump from S3-compatible storage and verify its checksum
+- [x] Fetch a dump from S3-compatible storage and verify its checksum
 - [ ] Restore into a throwaway namespace with a default-deny NetworkPolicy
 - [ ] Run SQL checks and write the verdict and reason to the status
 - [ ] Clean up after success, failure and an operator restart, with a test for each
