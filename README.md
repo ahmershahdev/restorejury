@@ -25,6 +25,10 @@ verification. The tasks for each milestone are in [docs/roadmap.md](docs/roadmap
 The workspace manager provisions a namespace for each run with restricted Pod Security, a default-deny network
 policy, resource quotas and bounded backup storage.
 
+The PostgreSQL restore service stages verified plain SQL or pg_dump archives into the isolated workspace and restores
+them over a local Unix socket. The database pod has no service account token or external network access. CI exercises
+the restore and retry paths on kind. Automatic reconciliation and verdict reporting are under development.
+
 ### Local development
 
 Use Java 21 and Node.js 24 LTS. Run `./mvnw verify` (Windows: `mvnw.cmd verify`) from the repository root.
