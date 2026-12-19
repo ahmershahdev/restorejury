@@ -18,8 +18,8 @@ manual, so they are skipped, and nobody can show an auditor when the last one pa
 
 ## Status
 
-The Java and web build foundation is in place. Restore execution is under development. The tasks for each milestone are
-in [docs/roadmap.md](docs/roadmap.md).
+The Java and web build foundation and validated Kubernetes resources are in place. Restore execution is under
+development. The tasks for each milestone are in [docs/roadmap.md](docs/roadmap.md).
 
 ### Local development
 
@@ -27,6 +27,10 @@ Use Java 21 and Node.js 24 LTS. Run `./mvnw verify` (Windows: `mvnw.cmd verify`)
 For the web workspace, run `npm ci --ignore-scripts` inside `web/` followed by `npm run lint`,
 `npm run typecheck` and `npm test`.
 `npm run dev` starts the local web development server.
+
+Apply the resource definitions to a disposable Kubernetes cluster with
+`kubectl apply -f operator/src/main/resources/crds/restorejury.yaml`. A `RestoreTrial` describes the backup and SQL
+checks. Each `TrialRun` carries an immutable input snapshot and a status subresource that records its phase.
 
 | Milestone | Target | Result |
 | --- | --- | --- |

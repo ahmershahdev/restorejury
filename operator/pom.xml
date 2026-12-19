@@ -11,6 +11,16 @@
     <artifactId>operator</artifactId>
     <dependencies>
         <dependency>
+            <groupId>io.javaoperatorsdk</groupId>
+            <artifactId>operator-framework</artifactId>
+            <version>5.7.1</version>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>dev.ahmershah.restorejury</groupId>
             <artifactId>core</artifactId>
             <version>${project.version}</version>
