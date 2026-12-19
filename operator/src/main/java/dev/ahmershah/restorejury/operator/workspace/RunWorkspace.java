@@ -10,6 +10,7 @@ import io.fabric8.kubernetes.api.model.Namespace;
 import io.fabric8.kubernetes.api.model.NamespaceBuilder;
 import io.fabric8.kubernetes.api.model.PersistentVolumeClaimBuilder;
 import io.fabric8.kubernetes.api.model.Quantity;
+import io.fabric8.kubernetes.api.model.ResourceQuota;
 import io.fabric8.kubernetes.api.model.ResourceQuotaBuilder;
 import io.fabric8.kubernetes.api.model.networking.v1.NetworkPolicy;
 import io.fabric8.kubernetes.api.model.networking.v1.NetworkPolicyBuilder;
@@ -68,18 +69,20 @@ public final class RunWorkspace {
 				|| !spec.getEgress().isEmpty()) {
 			throw new IllegalStateException("Run namespace default-deny policy is invalid");
 		}
-		this.client
-			.resource(new ResourceQuotaBuilder().withNewMetadata()
-				.withName("trial-limits")
-				.withNamespace(namespace)
-				.endMetadata()
-				.withNewSpec()
-				.withHard(Map.of("pods", new Quantity("3"), "limits.cpu", new Quantity("2"), "limits.memory",
-						new Quantity("2Gi"), "limits.ephemeral-storage", new Quantity("4Gi"), "requests.storage",
-						new Quantity("2Gi"), "persistentvolumeclaims", new Quantity("1")))
-				.endSpec()
-				.build())
-			.serverSideApply();
+		ResourceQuota quota = new ResourceQuotaBuilder().withNewMetadata()
+			.withName("trial-limits")
+			.withNamespace(namespace)
+			.endMetadata()
+			.withNewSpec()
+			.withHard(Map.of("pods", new Quantity("3"), "limits.cpu", new Quantity("2"), "limits.memory",
+					new Quantity("2Gi"), "limits.ephemeral-storage", new Quantity("4Gi"), "requests.storage",
+					new Quantity("2Gi"), "persistentvolumeclaims", new Quantity("1")))
+			.endSpec()
+			.build();
+		ResourceQuota existingQuota = createIfAbsent(this.client.resource(quota));
+		if (!quota.getSpec().getHard().equals(existingQuota.getSpec().getHard())) {
+			throw new IllegalStateException("Run namespace resource limits are invalid");
+		}
 		createIfAbsent(this.client.resource(new PersistentVolumeClaimBuilder().withNewMetadata()
 			.withName(CLAIM_NAME)
 			.withNamespace(namespace)
