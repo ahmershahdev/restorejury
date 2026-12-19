@@ -18,8 +18,14 @@ manual, so they are skipped, and nobody can show an auditor when the last one pa
 
 ## Status
 
-Planning. No code yet, so everything above describes the goal. The tasks for each milestone are in
-[docs/roadmap.md](docs/roadmap.md).
+The Java and web build foundation is in place. Restore execution is under development. The tasks for each milestone are
+in [docs/roadmap.md](docs/roadmap.md).
+
+### Local development
+
+Use Java 21 and Node.js 24 LTS. Run `./mvnw verify` (Windows: `mvnw.cmd verify`) from the repository root.
+For the web workspace, run `npm ci` inside `web/` followed by `npm run lint`, `npm run typecheck` and `npm test`.
+`npm run dev` starts the local web development server.
 
 | Milestone | Target | Result |
 | --- | --- | --- |
