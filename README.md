@@ -22,6 +22,9 @@ The Java and web build foundation and validated Kubernetes resources are in plac
 development. The backup fetcher streams S3-compatible objects and publishes the local file only after SHA-256
 verification. The tasks for each milestone are in [docs/roadmap.md](docs/roadmap.md).
 
+The workspace manager provisions a namespace for each run with restricted Pod Security, a default-deny network
+policy, resource quotas and bounded backup storage.
+
 ### Local development
 
 Use Java 21 and Node.js 24 LTS. Run `./mvnw verify` (Windows: `mvnw.cmd verify`) from the repository root.
