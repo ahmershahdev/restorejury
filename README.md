@@ -24,7 +24,8 @@ in [docs/roadmap.md](docs/roadmap.md).
 ### Local development
 
 Use Java 21 and Node.js 24 LTS. Run `./mvnw verify` (Windows: `mvnw.cmd verify`) from the repository root.
-For the web workspace, run `npm ci` inside `web/` followed by `npm run lint`, `npm run typecheck` and `npm test`.
+For the web workspace, run `npm ci --ignore-scripts` inside `web/` followed by `npm run lint`,
+`npm run typecheck` and `npm test`.
 `npm run dev` starts the local web development server.
 
 | Milestone | Target | Result |
