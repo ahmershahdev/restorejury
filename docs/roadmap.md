@@ -9,7 +9,7 @@ Target: 2027-01-17. Restore a `pg_dump` file from S3-compatible storage on kind 
 status.
 
 - [x] Maven multi-module skeleton with the wrapper, formatting, unit tests and CI
-- [ ] `RestoreTrial` and `TrialRun` resources with schema validation
+- [x] `RestoreTrial` and `TrialRun` resources with schema validation
 - [ ] Fetch a dump from S3-compatible storage and verify its checksum
 - [ ] Restore into a throwaway namespace with a default-deny NetworkPolicy
 - [ ] Run SQL checks and write the verdict and reason to the status

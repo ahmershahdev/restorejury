@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: restorejury.ahmershah.dev/v1alpha1
+    kind: RestoreTrial
+    metadata:
+      name: example
+    spec: &trial
+      source:
+        bucket: example-backups
+        key: example.dump
+        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        region: us-east-1
+        credentialSecret: example-reader
+      engine: PostgreSQL
+      engineVersion: '18'
+      checks:
+        - name: count
+          query: SELECT 1
+          expected: '1'
+      timeLimitSeconds: 300
+  - apiVersion: restorejury.ahmershah.dev/v1alpha1
+    kind: TrialRun
+    metadata:
+      name: example-run
+    spec:
+      trialName: example
+      trialUid: fixture-uid
+      trialGeneration: 1
+      trial: *trial
