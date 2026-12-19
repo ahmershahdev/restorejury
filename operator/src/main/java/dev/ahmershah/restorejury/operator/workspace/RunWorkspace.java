@@ -97,7 +97,7 @@ public final class RunWorkspace {
 		return namespace;
 	}
 
-	private static <T extends HasMetadata> T createIfAbsent(Resource<T> resource) {
+	static <T extends HasMetadata> T createIfAbsent(Resource<T> resource) {
 		try {
 			return resource.create();
 		}

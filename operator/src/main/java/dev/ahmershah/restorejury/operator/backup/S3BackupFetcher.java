@@ -37,6 +37,10 @@ public final class S3BackupFetcher implements AutoCloseable {
 	}
 
 	public void fetch(Path destination) throws IOException {
+		fetch(destination, Long.MAX_VALUE);
+	}
+
+	public void fetch(Path destination, long maximumBytes) throws IOException {
 		Path target = destination.toAbsolutePath();
 		Path temporary = Files.createTempFile(target.getParent(), ".restorejury-", ".part");
 		try {
@@ -48,7 +52,16 @@ public final class S3BackupFetcher implements AutoCloseable {
 			try (var response = this.client.getObject(request);
 					var input = new DigestInputStream(response, digest);
 					var output = Files.newOutputStream(temporary)) {
-				input.transferTo(output);
+				byte[] buffer = new byte[64 * 1024];
+				long remaining = maximumBytes;
+				int count;
+				while ((count = input.read(buffer)) != -1) {
+					if (count > remaining) {
+						throw new IOException("Backup exceeds workspace storage limit");
+					}
+					output.write(buffer, 0, count);
+					remaining -= count;
+				}
 			}
 			if (!HexFormat.of().formatHex(digest.digest()).equalsIgnoreCase(this.source.sha256())) {
 				throw new BackupIntegrityException();
