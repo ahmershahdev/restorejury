@@ -1,0 +1,171 @@
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: apiextensions.k8s.io/v1
+    kind: CustomResourceDefinition
+    metadata:
+      name: restoretrials.restorejury.ahmershah.dev
+    spec:
+      group: restorejury.ahmershah.dev
+      scope: Namespaced
+      names:
+        plural: restoretrials
+        singular: restoretrial
+        kind: RestoreTrial
+        shortNames: [rt]
+      versions:
+        - name: v1alpha1
+          served: true
+          storage: true
+          subresources:
+            status: {}
+          additionalPrinterColumns:
+            - name: Last phase
+              type: string
+              jsonPath: .status.lastPhase
+          schema:
+            openAPIV3Schema:
+              type: object
+              required: [spec]
+              properties:
+                spec: &trialSpec
+                  type: object
+                  required: [source, engine, engineVersion, checks, timeLimitSeconds]
+                  properties:
+                    source:
+                      type: object
+                      required: [bucket, key, sha256, region, credentialSecret]
+                      properties:
+                        bucket:
+                          type: string
+                          minLength: 3
+                          maxLength: 63
+                          pattern: '^[a-z0-9][a-z0-9.-]*[a-z0-9]$'
+                        key:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                        sha256:
+                          type: string
+                          pattern: '^[a-fA-F0-9]{64}$'
+                        region:
+                          type: string
+                          minLength: 1
+                          maxLength: 64
+                        endpoint:
+                          type: string
+                          maxLength: 2048
+                          pattern: '^https?://[^/@?#]+/?$'
+                        credentialSecret:
+                          type: string
+                          maxLength: 253
+                          pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
+                    engine:
+                      type: string
+                      enum: [PostgreSQL]
+                    engineVersion:
+                      type: string
+                      pattern: '^[1-9][0-9]?$'
+                    schedule:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    checks:
+                      type: array
+                      minItems: 1
+                      maxItems: 100
+                      x-kubernetes-list-type: map
+                      x-kubernetes-list-map-keys: [name]
+                      items:
+                        type: object
+                        required: [name, query, expected]
+                        properties:
+                          name:
+                            type: string
+                            minLength: 1
+                            maxLength: 128
+                          query:
+                            type: string
+                            minLength: 1
+                            maxLength: 16384
+                          expected:
+                            type: string
+                            maxLength: 4096
+                    timeLimitSeconds:
+                      type: integer
+                      minimum: 1
+                      maximum: 86400
+                status:
+                  type: object
+                  properties:
+                    lastRunName:
+                      type: string
+                    lastPhase: &phase
+                      type: string
+                      enum: [Pending, Fetching, Restoring, Checking, Cleaning, Passed, Failed, Error]
+                    observedGeneration:
+                      type: integer
+                      format: int64
+  - apiVersion: apiextensions.k8s.io/v1
+    kind: CustomResourceDefinition
+    metadata:
+      name: trialruns.restorejury.ahmershah.dev
+    spec:
+      group: restorejury.ahmershah.dev
+      scope: Namespaced
+      names:
+        plural: trialruns
+        singular: trialrun
+        kind: TrialRun
+        shortNames: [tr]
+      versions:
+        - name: v1alpha1
+          served: true
+          storage: true
+          subresources:
+            status: {}
+          additionalPrinterColumns:
+            - name: Phase
+              type: string
+              jsonPath: .status.phase
+            - name: Trial
+              type: string
+              jsonPath: .spec.trialName
+          schema:
+            openAPIV3Schema:
+              type: object
+              required: [spec]
+              properties:
+                spec:
+                  type: object
+                  required: [trialName, trialUid, trialGeneration, trial]
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: A run's input snapshot is immutable
+                  properties:
+                    trialName:
+                      type: string
+                      minLength: 1
+                      maxLength: 253
+                    trialUid:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    trialGeneration:
+                      type: integer
+                      format: int64
+                      minimum: 1
+                    trial: *trialSpec
+                status:
+                  type: object
+                  properties:
+                    phase: *phase
+                    reason:
+                      type: string
+                      maxLength: 2048
+                    startedAt:
+                      type: string
+                      format: date-time
+                    finishedAt:
+                      type: string
+                      format: date-time
