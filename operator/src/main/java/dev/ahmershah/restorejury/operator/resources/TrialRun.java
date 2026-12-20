@@ -18,11 +18,19 @@ public class TrialRun extends CustomResource<TrialRun.Spec, TrialRun.Status> imp
 	}
 
 	public record Status(Phase phase, String reason, String startedAt, String finishedAt, Phase verdict,
-			List<CheckResult> checks, String phaseStartedAt, Map<String, Long> phaseDurationsMillis, DataAge dataAge) {
+			List<CheckResult> checks, String phaseStartedAt, Map<String, Long> phaseDurationsMillis, DataAge dataAge,
+			boolean evidencePublished) {
 
 		public Status {
 			checks = checks == null ? List.of() : List.copyOf(checks);
 			phaseDurationsMillis = phaseDurationsMillis == null ? Map.of() : Map.copyOf(phaseDurationsMillis);
+		}
+
+		public Status(Phase phase, String reason, String startedAt, String finishedAt, Phase verdict,
+				List<CheckResult> checks, String phaseStartedAt, Map<String, Long> phaseDurationsMillis,
+				DataAge dataAge) {
+			this(phase, reason, startedAt, finishedAt, verdict, checks, phaseStartedAt, phaseDurationsMillis, dataAge,
+					false);
 		}
 
 		public Status(Phase phase, String reason, String startedAt, String finishedAt, Phase verdict,
@@ -32,6 +40,11 @@ public class TrialRun extends CustomResource<TrialRun.Spec, TrialRun.Status> imp
 
 		public Status(Phase phase, String reason, String startedAt, String finishedAt) {
 			this(phase, reason, startedAt, finishedAt, phase != null && phase.isTerminal() ? phase : null, List.of());
+		}
+
+		public Status withPhase(Phase phase, boolean published) {
+			return new Status(phase, this.reason, this.startedAt, this.finishedAt, this.verdict, this.checks,
+					this.phaseStartedAt, this.phaseDurationsMillis, this.dataAge, published);
 		}
 
 	}

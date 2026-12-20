@@ -221,6 +221,8 @@ items:
                     finishedAt:
                       type: string
                       format: date-time
+                    evidencePublished:
+                      type: boolean
                     phaseStartedAt:
                       type: string
                       format: date-time
