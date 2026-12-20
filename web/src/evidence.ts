@@ -27,18 +27,23 @@ export interface RunEvidence {
 
 interface Page<T> { items: T[]; nextCursor: string | null }
 
-export async function fetchEvidence<T>(path: string, token: string, signal: AbortSignal): Promise<T> {
+export async function fetchEvidence<T>(path: string, token: string | null, signal: AbortSignal): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
   const response = await fetch(`/api/v1/${path}`, {
-    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    headers,
+    credentials: 'same-origin',
     cache: 'no-store',
     signal,
   })
-  if (response.status === 401 || response.status === 403) throw new Error('Your read token was rejected. Disconnect and enter a valid token.')
+  if (response.status === 401 || response.status === 403) {
+    throw new Error(token ? 'Your read token was rejected. Disconnect and enter a valid token.' : 'Your session cannot access evidence. Sign in again.')
+  }
   if (!response.ok) throw new Error(`The evidence API returned ${response.status}.`)
   return response.json() as Promise<T>
 }
 
-export async function fetchTrials(token: string, signal: AbortSignal): Promise<TrialSummary[]> {
+export async function fetchTrials(token: string | null, signal: AbortSignal): Promise<TrialSummary[]> {
   const items = new Map<string, TrialSummary>()
   const cursors = new Set<string>()
   let cursor: string | null = null

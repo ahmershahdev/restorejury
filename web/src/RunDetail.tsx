@@ -8,7 +8,7 @@ function VerdictBadge({ verdict }: { verdict: Verdict }) {
   return <span className={`verdict ${verdict.toLowerCase()}`}><span className="dot" />{verdict}</span>
 }
 
-export function RunDetail({ id, token, navigate }: { id: string; token: string; navigate: Navigate }) {
+export function RunDetail({ id, token, navigate }: { id: string; token: string | null; navigate: Navigate }) {
   const [run, setRun] = useState<RunEvidence | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)

@@ -16,6 +16,7 @@ RestoreJury verifies that existing database backups can be restored. It runs iso
 The operator publishes immutable completed evidence to a PostgreSQL-backed API. The authenticated REST API provides trial summaries, run evidence and verdicts, keyset pagination, an OpenAPI contract, and date-range reports in JSON and printable HTML. A SHA-256 hash chain and verification command detect evidence changes. Prometheus metrics and alert rules surface failed and overdue recorded trials.
 
 The dashboard displays the latest completed verdict, measured data age and recovery time for each recorded database. Missing measurements are shown as unavailable. Evidence access requires authorization.
+Each run page presents phase timings, SQL check results and timestamped activity events when recorded. Configured OIDC groups provide viewer and operator access; operators can verify the stored evidence chain from the dashboard.
 
 ## Development and deployment
 

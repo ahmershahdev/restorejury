@@ -7,6 +7,7 @@ servers:
   - url: /
 security:
   - readBearer: []
+  - sessionCookie: []
 paths:
   /api/v1/trials:
     get:
@@ -103,6 +104,31 @@ paths:
             application/yaml:
               schema: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/integrity/verify:
+    post:
+      operationId: verifyEvidenceIntegrity
+      summary: Verify the durable evidence chain as an authenticated operator
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: X-CSRF-TOKEN
+          in: header
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Chain verification snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, valid, headHash]
+                properties:
+                  entries: {type: integer, minimum: 0}
+                  valid: {type: boolean}
+                  headHash: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Operator role or valid session CSRF token required}
   /api/v1/reports/{uid}:
     get:
       operationId: getEvidenceReport
@@ -165,6 +191,11 @@ components:
       type: http
       scheme: bearer
       description: Configured operator ingestion token.
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: OIDC browser session with a configured role.
   parameters:
     Limit:
       name: limit
@@ -185,7 +216,7 @@ components:
       schema: {$ref: '#/components/schemas/Verdict'}
   responses:
     BadRequest: {description: 'Invalid request, filter, or cursor'}
-    Unauthorized: {description: Missing or invalid bearer token}
+    Unauthorized: {description: Missing or invalid authentication}
     NotFound: {description: No matching recorded evidence}
   schemas:
     Verdict:

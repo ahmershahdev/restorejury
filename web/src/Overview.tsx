@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { duration, fetchTrials, utcDate, type TrialSummary, type Verdict } from './evidence'
 import type { Navigate } from './RunDetail'
+import { type BrowserSession } from './session'
+import { IntegrityCheck } from './IntegrityCheck'
 
 type Status = { loading: boolean; error: string | null; updated: Date | null }
 
-export function Overview({ token, navigate }: { token: string; navigate: Navigate }) {
+export function Overview({ token, navigate, session }: { token: string | null; navigate: Navigate; session: BrowserSession | null }) {
   const [trials, setTrials] = useState<TrialSummary[]>([])
   const [status, setStatus] = useState<Status>({ loading: true, error: null, updated: null })
   const [revision, setRevision] = useState(0)
@@ -50,6 +52,7 @@ export function Overview({ token, navigate }: { token: string; navigate: Navigat
       </div>
     </div>
     {status.error && <p role="alert" className="error-box">{status.error}{status.updated && ' Showing last successful results.'}</p>}
+    {session?.role === 'operator' && <IntegrityCheck session={session} />}
     <section className="stats" aria-label="Latest verdict totals" aria-busy={status.loading}>
       {(['Passed', 'Failed', 'Error'] as const).map(type => (
         <div key={type} className="stat">

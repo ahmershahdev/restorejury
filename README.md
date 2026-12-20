@@ -74,7 +74,8 @@ For OIDC, configure the Spring Boot client registration named `restorejury` with
 client secret, provider issuer URI and the HTTPS callback URL `/login/oauth2/code/restorejury`. Set
 `RESTOREJURY_OIDC_GROUPS_CLAIM` (default `groups`), `RESTOREJURY_OIDC_VIEWER_GROUP` (default `restorejury-viewer`)
 and `RESTOREJURY_OIDC_OPERATOR_GROUP` (default `restorejury-operator`) to match the signed ID token claims.
-Users in the viewer or operator group can read evidence.
+Users in the viewer or operator group can read evidence. Operators can also verify the stored hash chain from the
+dashboard, using a CSRF-protected request to `/api/v1/integrity/verify`.
 The `/session` endpoint supplies the role and CSRF token for an authenticated browser session. Machine clients
 continue to use their separate bearer credentials. Session cookies are Secure, HttpOnly and SameSite=Lax by default.
 

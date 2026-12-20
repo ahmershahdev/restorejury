@@ -1,17 +1,30 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, test, vi } from 'vitest'
-import { App } from './App'
+import { App, TokenForm } from './App'
 import { duration, fetchTrials } from './evidence'
 import { RunContent } from './RunDetail'
+import { loadSession, sessionPost } from './session'
 
 afterEach(() => vi.unstubAllGlobals())
 
 test('renders the branded connection form with an accessible password input', () => {
   const page = renderToStaticMarkup(<App />)
   expect(page).toContain('Confidence begins')
-  expect(page).toContain('for="read-token"')
-  expect(page).toContain('type="password"')
-  expect(page).toContain('Paste your read token')
+  expect(page).toContain('Checking sign-in options')
+  const form = renderToStaticMarkup(<TokenForm token="" setToken={() => {}} connect={() => {}} />)
+  expect(form).toContain('for="read-token"')
+  expect(form).toContain('type="password"')
+  expect(form).toContain('Paste your read token')
+})
+
+test('uses the same-origin session and supplies its CSRF header', async () => {
+  const session = { oidcEnabled: true, authenticated: true, name: 'fixture', role: 'operator' as const, csrfToken: 'csrf', csrfHeader: 'X-CSRF-TOKEN' }
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json(session)).mockResolvedValueOnce(Response.json({ valid: true }))
+  vi.stubGlobal('fetch', fetch)
+  const signal = new AbortController().signal
+  await expect(loadSession(signal)).resolves.toEqual(session)
+  await sessionPost('/api/v1/integrity/verify', session)
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'X-CSRF-TOKEN': 'csrf' } })
 })
 
 test('loads every evidence page and bypasses the browser cache', async () => {
