@@ -58,6 +58,10 @@ Each durable verdict extends the evidence hash chain in the same transaction as 
 `java -jar api/target/api-0.1.0-SNAPSHOT.jar verify` with the evidence database configuration to check the chain.
 The command prints the record count and head hash for independent audit records, and returns a nonzero exit code if
 evidence has changed or records are missing.
+Prometheus metrics are exposed at `/actuator/prometheus` using the read token, with a configurable
+`RESTOREJURY_METRICS_REFRESH` interval (default `30s`). Load [the alert rules](monitoring/restorejury.rules.yml) and
+name the scrape job `restorejury`. Recorded scheduled trials become overdue when the next cron occurrence after
+their latest completed run plus its time limit has elapsed.
 
 ### Local development
 
