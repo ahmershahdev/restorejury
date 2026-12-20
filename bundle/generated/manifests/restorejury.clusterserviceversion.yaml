@@ -17,7 +17,7 @@ metadata:
       "1"}], "timeLimitSeconds": 300}}}]'
     capabilities: Basic Install
     categories: Database, Monitoring
-    containerImage: ghcr.io/ahmershahdev/restorejury-operator:0.1.0-SNAPSHOT
+    containerImage: ghcr.io/ahmershahdev/restorejury-operator@sha256:0382f0119a36ccc105232d93d9495354fef69dd49a46c9f26c0bea9d3ac6aeaf
     description: Scheduled PostgreSQL and MySQL backup restore verification
     repository: https://github.com/ahmershahdev/restorejury
     support: RestoreJury
@@ -172,7 +172,7 @@ spec:
                   type: RuntimeDefault
               containers:
               - name: operator
-                image: ghcr.io/ahmershahdev/restorejury-operator:0.1.0-SNAPSHOT
+                image: ghcr.io/ahmershahdev/restorejury-operator@sha256:0382f0119a36ccc105232d93d9495354fef69dd49a46c9f26c0bea9d3ac6aeaf
                 securityContext:
                   allowPrivilegeEscalation: false
                   readOnlyRootFilesystem: true
@@ -317,4 +317,4 @@ spec:
         description: dataAge
   relatedImages:
   - name: operator
-    image: ghcr.io/ahmershahdev/restorejury-operator:0.1.0-SNAPSHOT
+    image: ghcr.io/ahmershahdev/restorejury-operator@sha256:0382f0119a36ccc105232d93d9495354fef69dd49a46c9f26c0bea9d3ac6aeaf

@@ -97,9 +97,10 @@ deduplicate using the stable run event ID. `RESTOREJURY_NOTIFY_POLL` controls th
 
 ### Local development
 
-The development Helm chart in `charts/restorejury` installs the operator, CRDs and optional evidence API.
+The Helm chart in `charts/restorejury` installs the operator, CRDs and optional evidence API using
+the published, digest-pinned images.
 Set `api.existingSecret` to the API configuration Secret, and list backup and encryption Secrets in
-`operator.backupSecretNames`. Build the Dockerfiles and override the chart image references for local installs.
+`operator.backupSecretNames`. Override the chart image references to use locally built images.
 For HTTPS access, enable `ingress.enabled` and configure `ingress.className`, `ingress.host` and
 `ingress.tlsSecret` for your ingress controller. The public routes exclude evidence ingestion and metrics.
 The chart's admission policy constrains operator workspace writes and exec requests to restricted run namespaces.
@@ -115,6 +116,8 @@ install the Helm chart with the API enabled.
 The image publishing workflow builds Linux AMD64 and ARM64 images, verifies that both architectures have an
 SPDX SBOM, then signs and verifies the image index digest with Sigstore and the GitHub Actions workload identity.
 The workflow uses GitHub's short-lived registry credentials and accepts release tags matching the Maven version.
+Images are available from GitHub Container Registry as `ghcr.io/ahmershahdev/restorejury-operator` and
+`ghcr.io/ahmershahdev/restorejury-api`. The chart pins the verified image digests.
 
 Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
 `web/`, then run `./mvnw clean verify` (Windows: `mvnw.cmd clean verify`) from the repository root. The API's
