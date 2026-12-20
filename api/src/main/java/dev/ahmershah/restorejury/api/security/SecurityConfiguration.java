@@ -102,7 +102,9 @@ public class SecurityConfiguration {
 				authorize.requestMatchers("/oauth2/authorization/restorejury", "/login/oauth2/code/restorejury")
 					.permitAll()
 					.requestMatchers(HttpMethod.GET, "/api/v1/**")
-					.hasAnyRole("VIEWER", "OPERATOR");
+					.hasAnyRole("VIEWER", "OPERATOR")
+					.requestMatchers(HttpMethod.POST, "/api/v1/integrity/verify")
+					.hasRole("OPERATOR");
 			}
 			authorize.anyRequest().denyAll();
 		}).build();

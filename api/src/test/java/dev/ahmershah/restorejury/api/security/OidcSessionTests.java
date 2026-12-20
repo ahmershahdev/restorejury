@@ -41,6 +41,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -98,6 +99,9 @@ class OidcSessionTests {
 			var viewerSession = JSON.readTree(request(viewer, "/session", null, false).body());
 			assertEquals("viewer", viewerSession.get("role").asString());
 			assertEquals(200, request(viewer, "/api/v1/trials", null, false).statusCode());
+			assertEquals(403,
+					request(viewer, "/api/v1/integrity/verify", viewerSession.get("csrfToken").asString(), true)
+						.statusCode());
 			login(unassigned, "another-group");
 			assertEquals(403, request(unassigned, "/api/v1/trials", null, false).statusCode());
 			login(operator, "restorejury-operator");
@@ -105,6 +109,10 @@ class OidcSessionTests {
 			assertEquals("operator", operatorSession.get("role").asString());
 			String csrf = operatorSession.get("csrfToken").asString();
 			assertEquals(200, request(operator, "/api/v1/trials", null, false).statusCode());
+			assertEquals(403, request(operator, "/api/v1/integrity/verify", null, true).statusCode());
+			var verification = request(operator, "/api/v1/integrity/verify", csrf, true);
+			assertEquals(200, verification.statusCode());
+			assertTrue(JSON.readTree(verification.body()).get("valid").asBoolean());
 			assertEquals(401, request(operator, SecurityConfiguration.INGEST_PATH, csrf, true).statusCode());
 			assertEquals(403, request(operator, "/logout", null, true).statusCode());
 			assertEquals(204, request(operator, "/logout", csrf, true).statusCode());
