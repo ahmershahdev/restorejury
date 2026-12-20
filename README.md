@@ -103,6 +103,8 @@ executable JAR includes the production dashboard, served on the same origin at `
 per response; content-hashed assets are cached for one year and evidence responses are never stored by HTTP caches.
 For the web workspace, run `npm ci --ignore-scripts` inside `web/` followed by `npm run lint`,
 `npm run typecheck` and `npm test`.
+Run `npm run browser:install -- chromium` and `npm run test:browser` for the keyboard, responsive, accessible-role,
+contrast and report-download browser tests. The tests use local fixture responses and axe WCAG 2.1 AA checks.
 `npm run dev` starts the local web development server. Set `RESTOREJURY_API_ORIGIN` to the API server's origin
 before starting Vite. The dashboard accepts the configured read token in memory, refreshes the latest database
 verdicts every minute, and shows recorded data age and recovery time with search and verdict filters.

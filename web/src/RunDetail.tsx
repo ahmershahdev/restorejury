@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { duration, fetchEvidence, utcDate, type RunEvidence, type Verdict } from './evidence'
+import { EvidenceReportForm } from './EvidenceReportForm'
 
 export type Navigate = (event: MouseEvent<HTMLAnchorElement>, path: string) => void
 const phases = ['Pending', 'Fetching', 'Restoring', 'Checking', 'Cleaning'] as const
@@ -22,16 +23,16 @@ export function RunDetail({ id, token, navigate }: { id: string; token: string |
     return () => controller.abort()
   }, [id, token, revision])
 
-  return <main id="main" className="overview run-detail">
+  return <main id="main" tabIndex={-1} aria-labelledby="run-title" className="overview run-detail">
     <nav className="eyebrow breadcrumb" aria-label="Breadcrumb">
       <a href="/">Home</a><span aria-hidden="true"> / </span>
       <a href="/dashboard" onClick={event => navigate(event, '/dashboard')}>Overview</a>
       <span aria-hidden="true"> / </span><span aria-current="page">Run evidence</span>
     </nav>
     {!run ? <section className="detail-panel">
-      <h1>Run evidence<span>.</span></h1>
+      <h1 id="run-title">Run evidence<span>.</span></h1>
       {error ? <><p role="alert">{error}</p><button className="secondary" onClick={() => { setError(null); setRevision(value => value + 1) }}>Retry</button></> : <p role="status">Loading run evidence…</p>}
-    </section> : <RunContent run={run} />}
+    </section> : <><RunContent run={run} /><EvidenceReportForm run={run} token={token} /></>}
   </main>
 }
 
@@ -41,7 +42,7 @@ export function RunContent({ run }: { run: RunEvidence }) {
     ((measurements.Fetching ?? 0) + measurements.Restoring + (measurements.Checking ?? 0)) / 1000
   return <>
     <div className="page-heading detail-heading">
-      <div><h1>{run.trial.name}<span>.</span></h1><p>{run.trial.namespace} · {run.trial.engine} {run.trial.engineVersion}</p></div>
+      <div><h1 id="run-title">{run.trial.name}<span>.</span></h1><p>{run.trial.namespace} · {run.trial.engine} {run.trial.engineVersion}</p></div>
       <VerdictBadge verdict={run.verdict} />
     </div>
     <p className="run-reason">{run.reason}</p>

@@ -43,7 +43,7 @@ Target: 2027-02-28. See at a glance which databases are recoverable.
 - [x] Run page with phases, check results and logs
 - [x] OIDC sign-in with viewer and operator roles
 - [x] Webhook and email notifications on a changed verdict
-- [ ] Keyboard, screen reader and contrast checks in the browser tests
+- [x] Keyboard, screen reader and contrast checks in the browser tests
 
 ## M5 Packaging and v1.0.0
 

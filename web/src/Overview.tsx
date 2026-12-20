@@ -37,17 +37,17 @@ export function Overview({ token, navigate, session }: { token: string | null; n
     return term.includes(search.trim().toLowerCase()) && (verdict === 'All' || item.lastVerdict === verdict)
   })
 
-  return <main id="main" className="overview">
+  return <main id="main" tabIndex={-1} aria-labelledby="overview-title" className="overview">
     <div className="page-heading">
       <div>
         <nav className="eyebrow breadcrumb" aria-label="Breadcrumb">
           <a href="/">Home</a><span aria-hidden="true"> / </span><span aria-current="page">Overview</span>
         </nav>
-        <h1>Recovery overview<span>.</span></h1>
+        <h1 id="overview-title">Recovery overview<span>.</span></h1>
         <p>Latest completed restore trial for each recorded database.</p>
       </div>
       <div className="refresh-area">
-        <button className="secondary" disabled={status.loading} onClick={refresh}>↻ {status.loading ? 'Refreshing…' : 'Refresh'}</button>
+        <button className="secondary" disabled={status.loading} onClick={refresh}><span aria-hidden="true">↻ </span>{status.loading ? 'Refreshing…' : 'Refresh'}</button>
         {status.updated && <small>Updated {utcDate.format(status.updated)} UTC</small>}
       </div>
     </div>
@@ -67,7 +67,7 @@ export function Overview({ token, navigate, session }: { token: string | null; n
       <div className="inventory-heading">
         <div>
           <h2 id="database-heading">Databases</h2>
-          <p>{status.updated ? `${filtered.length} of ${trials.length} recorded` : 'Recorded database evidence'}</p>
+          <p role="status">{status.updated ? `${filtered.length} of ${trials.length} recorded` : 'Recorded database evidence'}</p>
         </div>
         <div className="filters">
           <label>Search

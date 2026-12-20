@@ -86,6 +86,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run browser:install -- --with-deps chromium
+      - run: npm run test:browser
 
   docs:
     runs-on: ubuntu-latest
