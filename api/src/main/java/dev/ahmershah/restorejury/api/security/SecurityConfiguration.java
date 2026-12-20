@@ -52,12 +52,13 @@ public class SecurityConfiguration {
 		if (!token.isEmpty() && (!token.matches("[A-Za-z0-9._~+/-]{32,}={0,2}") || token.equals(ingestionToken))) {
 			throw new IllegalArgumentException("Configure a distinct high-entropy read token");
 		}
-		return http.securityMatcher("/api/v1/**")
+		return http.securityMatcher("/api/v1/**", "/actuator/prometheus")
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			.authorizeHttpRequests(authorize -> authorize.requestMatchers(HttpMethod.GET, "/api/v1/**")
-				.hasAuthority("SCOPE_evidence:read")
-				.anyRequest()
-				.denyAll())
+			.authorizeHttpRequests(
+					authorize -> authorize.requestMatchers(HttpMethod.GET, "/api/v1/**", "/actuator/prometheus")
+						.hasAuthority("SCOPE_evidence:read")
+						.anyRequest()
+						.denyAll())
 			.oauth2ResourceServer(resource -> resource.opaqueToken(
 					opaque -> opaque.introspector(introspector(token, "restorejury-reader", "SCOPE_evidence:read"))))
 			.build();
@@ -66,8 +67,13 @@ public class SecurityConfiguration {
 	@Bean
 	@Order(3)
 	SecurityFilterChain fallback(HttpSecurity http) throws Exception {
-		return http.authorizeHttpRequests(
-				authorize -> authorize.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll().anyRequest().denyAll())
+		return http
+			.authorizeHttpRequests(authorize -> authorize.dispatcherTypeMatchers(DispatcherType.ERROR)
+				.permitAll()
+				.requestMatchers(HttpMethod.GET, "/actuator/health")
+				.permitAll()
+				.anyRequest()
+				.denyAll())
 			.build();
 	}
 

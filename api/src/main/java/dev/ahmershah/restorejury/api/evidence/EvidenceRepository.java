@@ -154,6 +154,18 @@ public class EvidenceRepository {
 			.map(payload -> this.json.readValue(payload, RunEvidence.class));
 	}
 
+	public List<RunEvidence> latestTrials() {
+		return this.jdbc.sql("""
+				SELECT DISTINCT ON (namespace, trial_name, trial_uid) CAST(payload AS text) FROM run_evidence
+				ORDER BY namespace, trial_name, trial_uid, finished_at DESC, run_id DESC
+				""")
+			.query(String.class)
+			.list()
+			.stream()
+			.map(payload -> this.json.readValue(payload, RunEvidence.class))
+			.toList();
+	}
+
 	private record RunRow(RunEvidence evidence, String finishedAt) {
 	}
 

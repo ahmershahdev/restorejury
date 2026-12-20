@@ -73,11 +73,8 @@ public class EvidenceQueryController {
 	public record TrialSummary(RunEvidence.Trial trial, UUID lastRunId, Phase lastVerdict, String lastFinishedAt,
 			RunEvidence.DataAge dataAge, Long recoveryTimeMillis) {
 		static TrialSummary from(RunEvidence evidence) {
-			var durations = evidence.phaseDurationsMillis();
-			Long recovery = durations.containsKey("Restoring") ? durations.getOrDefault("Fetching", 0L)
-					+ durations.get("Restoring") + durations.getOrDefault("Checking", 0L) : null;
 			return new TrialSummary(evidence.trial(), evidence.id(), evidence.verdict(), evidence.finishedAt(),
-					evidence.dataAge(), recovery);
+					evidence.dataAge(), RunEvidence.recoveryTimeMillis(evidence));
 		}
 	}
 
