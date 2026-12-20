@@ -168,7 +168,7 @@ jobs:
           tar -czf "$RUNNER_TEMP/release/restorejury-bundle-$version.tar.gz" -C bundle/generated .
           (
             cd "$RUNNER_TEMP/release"
-            sha256sum *.tgz *.tar.gz > SHA256SUMS
+            sha256sum "restorejury-$version.tgz" "restorejury-bundle-$version.tar.gz" > SHA256SUMS
           )
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "RestoreJury $GITHUB_REF_NAME" --generate-notes \
             "$RUNNER_TEMP/release/restorejury-$version.tgz" "$RUNNER_TEMP/release/restorejury-bundle-$version.tar.gz" \
