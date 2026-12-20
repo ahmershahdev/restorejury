@@ -18,14 +18,14 @@ manual, so they are skipped, and nobody can show an auditor when the last one pa
 
 ## Status
 
-The PostgreSQL MVP is implemented and exercised on kind. The backup fetcher streams S3-compatible objects and
+PostgreSQL and MySQL trials are implemented and exercised on kind. The backup fetcher streams S3-compatible objects and
 publishes the local file only after SHA-256
 verification. The tasks for each milestone are in [docs/roadmap.md](docs/roadmap.md).
 
 The workspace manager provisions a namespace for each run with restricted Pod Security, a default-deny network
 policy, resource quotas and bounded backup storage.
 
-CI exercises the isolated PostgreSQL restore service with plain SQL and pg_dump archives on kind.
+CI exercises isolated PostgreSQL restores with plain SQL and pg_dump archives, and MySQL restores with SQL dumps on kind.
 SQL checks use a dedicated read-only database role with a five-second statement timeout.
 The run reconciler advances phases and records the verdict, reason and check results before cleanup.
 The cleanup finalizer removes run workspaces and abandoned staging files, retrying until deletion completes.

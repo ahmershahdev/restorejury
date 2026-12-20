@@ -19,7 +19,7 @@ status.
 
 Target: 2027-01-31. Trials run by themselves and report numbers.
 
-- [ ] MySQL trials from `mysqldump` files behind the same engine interface
+- [x] MySQL trials from `mysqldump` files behind the same engine interface
 - [ ] Cron schedules with a time zone, a concurrency rule and a time limit
 - [ ] Recovery time per phase and data age from a user-supplied query
 - [ ] Compressed and encrypted dumps, with keys read from Secrets

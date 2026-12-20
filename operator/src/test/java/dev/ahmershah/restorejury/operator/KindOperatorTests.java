@@ -74,8 +74,12 @@ class KindOperatorTests {
 					assertNull(client.namespaces().withName(RunWorkspace.namespaceName(resumed)).get());
 					RestoreTrial good = createTrial(client, namespace, "good", spec(endpoint, checksum));
 					RestoreTrial bad = createTrial(client, namespace, "bad", spec(endpoint, "0".repeat(64)));
+					TrialSpec postgres = spec(endpoint, checksum);
+					RestoreTrial mysql = createTrial(client, namespace, "mysql", new TrialSpec(postgres.source(),
+							TrialSpec.Engine.MySQL, "8.4", null, postgres.checks(), 120));
 					assertVerdict(client, good, Phase.Passed);
 					assertVerdict(client, bad, Phase.Failed);
+					assertVerdict(client, mysql, Phase.Passed);
 				}
 			}
 			finally {
