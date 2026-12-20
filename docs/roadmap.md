@@ -52,6 +52,6 @@ Target: 2027-03-14. Someone else can install it from Artifact Hub.
 - [x] Helm chart with a values schema and least-privilege RBAC
 - [x] OLM bundle that passes the operator scorecard
 - [x] Signed multi-arch images with an SBOM
-- [ ] kind demo with one good and one broken backup
+- [x] kind demo with one good and one broken backup
 - [ ] Install, operate and troubleshoot guides with screenshots
 - [ ] Artifact Hub listings and the v1.0.0 release
