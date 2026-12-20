@@ -8,6 +8,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
+import dev.ahmershah.restorejury.core.Phase;
+import dev.ahmershah.restorejury.core.Verdict;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import dev.ahmershah.restorejury.operator.resources.TrialSpec;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
@@ -52,6 +54,22 @@ class KindRestoreTests {
 				setSpec(run, archive);
 				restore.stage(run, archive, TIMEOUT);
 				restore.restore(run, TIMEOUT);
+				assertEquals("7",
+						commands.execute(TIMEOUT, "psql", "-XAt", "-d", "trial", "-c", "SELECT id FROM accounts")
+							.output()
+							.strip());
+				var checks = new PostgresChecks(client);
+				assertEquals(Phase.Passed, Verdict.fromChecks(checks.run(run, TIMEOUT)).phase());
+				var trial = run.getSpec().trial();
+				var checked = new TrialSpec(trial.source(), trial.engine(), trial.engineVersion(), trial.schedule(),
+						List.of(new TrialSpec.SqlCheck("reader", "SELECT current_user", "restorejury_check"),
+								new TrialSpec.SqlCheck("mismatch", "SELECT id FROM accounts", "8"),
+								new TrialSpec.SqlCheck("write", "UPDATE accounts SET id=8 RETURNING id", "8"),
+								new TrialSpec.SqlCheck("timeout", "SELECT pg_sleep(6)", "")),
+						trial.timeLimitSeconds());
+				run.setSpec(new TrialRun.Spec("fixture", "fixture", 1, checked));
+				assertEquals(List.of(Phase.Passed, Phase.Failed, Phase.Error, Phase.Error),
+						checks.run(run, TIMEOUT).stream().map(resultCheck -> resultCheck.phase()).toList());
 				assertEquals("7",
 						commands.execute(TIMEOUT, "psql", "-XAt", "-d", "trial", "-c", "SELECT id FROM accounts")
 							.output()
