@@ -110,12 +110,13 @@ YAML
 create_trial good-backup accounts.sql "$checksum"
 create_trial broken-backup broken.sql "$broken_checksum"
 verify_trial() {
-  local trial=$1 expected=$2 run uid
+  local trial=$1 expected=$2 run uid workspace
   kubectl -n "$namespace" wait --for="jsonpath={.status.lastPhase}=$expected" "restoretrial/$trial" --timeout=360s >&2 || return 1
   run=$(kubectl -n "$namespace" get restoretrial "$trial" -o jsonpath='{.status.lastRunName}') || return 1
   uid=$(kubectl -n "$namespace" get trialrun "$run" -o jsonpath='{.metadata.uid}') || return 1
   test "$(kubectl -n "$namespace" get trialrun "$run" -o jsonpath='{.status.verdict}')" = "$expected" || return 1
-  test -z "$(kubectl get namespace "restorejury-$uid" --ignore-not-found -o name)" || return 1
+  workspace=$(kubectl get namespace "restorejury-$uid" --ignore-not-found -o name) || return 1
+  test -z "$workspace" || return 1
   printf '%s' "$uid"
 }
 good_uid=$(verify_trial good-backup Passed)
