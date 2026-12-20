@@ -25,6 +25,12 @@ export function App() {
   const activeToken = connected ? token : null
 
   useEffect(() => {
+    document.title = path.startsWith('/runs/') ? 'Run evidence | RestoreJury' : path === '/dashboard'
+      ? 'Recovery overview | RestoreJury' : 'RestoreJury | Database recovery evidence'
+    if (showDashboard) document.getElementById('main')?.focus()
+  }, [path, showDashboard])
+
+  useEffect(() => {
     const controller = new AbortController()
     loadSession(controller.signal).then(value => {
       if (!controller.signal.aborted) setSession(value)
@@ -130,10 +136,10 @@ export function App() {
       {showDashboard ? path.startsWith('/runs/') ? (
         <RunDetail key={path} id={path.slice('/runs/'.length)} token={activeToken} navigate={navigate} />
       ) : <Overview token={activeToken} navigate={navigate} session={session} /> : (
-        <main id="main" className="welcome">
+        <main id="main" tabIndex={-1} aria-labelledby="welcome-title" className="welcome">
           <section className="welcome-copy">
             <p className="eyebrow">Database recovery intelligence</p>
-            <h1>Confidence begins<br />with a restore<span>.</span></h1>
+            <h1 id="welcome-title">Confidence begins<br />with a restore<span>.</span></h1>
             <p>Verify that your backups recover. See the verdict, data freshness and recovery time for every recorded database.</p>
             <ol className="lifecycle" aria-label="Restore trial lifecycle">
               {['Fetch', 'Restore', 'Check', 'Clean', 'Verdict'].map(phase => <li key={phase}>{phase}</li>)}
