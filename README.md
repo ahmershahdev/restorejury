@@ -97,6 +97,13 @@ deduplicate using the stable run event ID. `RESTOREJURY_NOTIFY_POLL` controls th
 
 ### Local development
 
+The development Helm chart in `charts/restorejury` installs the operator, CRDs and optional evidence API.
+Set `api.existingSecret` to an existing Secret containing the database configuration and API tokens,
+and list the permitted storage and encryption Secret names in `operator.backupSecretNames`.
+Build both container images from their Dockerfiles and override the chart image references for local installations.
+The operator creates isolated run namespaces; its cluster-level permissions are limited to the resources used
+inside those workspaces. The API has no Kubernetes API permissions.
+
 Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
 `web/`, then run `./mvnw clean verify` (Windows: `mvnw.cmd clean verify`) from the repository root. The API's
 executable JAR includes the production dashboard, served on the same origin at `/`. HTML receives a fresh CSP nonce

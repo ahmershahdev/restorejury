@@ -1,0 +1,7 @@
+**
+!api/
+!api/target/
+!api/target/api-*.jar
+!operator/
+!operator/target/
+!operator/target/operator-*.jar
