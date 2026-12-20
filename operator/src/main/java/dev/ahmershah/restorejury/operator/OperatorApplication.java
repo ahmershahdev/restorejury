@@ -1,0 +1,40 @@
+package dev.ahmershah.restorejury.operator;
+
+import java.time.Clock;
+
+import dev.ahmershah.restorejury.operator.reconcile.RestoreTrialReconciler;
+import dev.ahmershah.restorejury.operator.reconcile.TrialRunReconciler;
+import dev.ahmershah.restorejury.operator.workspace.PostgresRestore;
+import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClientBuilder;
+import io.javaoperatorsdk.operator.Operator;
+import io.javaoperatorsdk.operator.api.config.LeaderElectionConfiguration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class OperatorApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(OperatorApplication.class, args).getBean(Operator.class).keepAlive();
+	}
+
+	@Bean(destroyMethod = "close")
+	KubernetesClient kubernetesClient() {
+		return new KubernetesClientBuilder().build();
+	}
+
+	@Bean(initMethod = "start", destroyMethod = "stop")
+	Operator operator(KubernetesClient client, @Value("${restorejury.namespace:default}") String namespace) {
+		Operator operator = new Operator(config -> config.withKubernetesClient(client)
+			.withUseVirtualThreads(true)
+			.withLeaderElectionConfiguration(new LeaderElectionConfiguration("restorejury-operator", namespace)));
+		operator.register(new RestoreTrialReconciler(client), config -> config.settingNamespaces(namespace));
+		operator.register(new TrialRunReconciler(new PostgresRestore(client), Clock.systemUTC()),
+				config -> config.settingNamespaces(namespace));
+		return operator;
+	}
+
+}
