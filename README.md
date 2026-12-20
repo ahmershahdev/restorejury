@@ -11,9 +11,8 @@ manual, so they are skipped, and nobody can show an auditor when the last one pa
 ## What makes it different
 
 - Tests the database, not only the volume: each trial runs your own SQL checks on the restored data
-- Measures the two numbers that matter: recovery time, and the age of the newest restored row
+- Schedules recurring restore tests with explicit time zones and overlap policies
 - Every trial runs in a throwaway namespace with no network path to production
-- Verdicts are hash-chained, so a changed or deleted result is detectable
 - One resource for PostgreSQL and MySQL, whichever tool wrote the dump
 
 ## Status
@@ -29,6 +28,9 @@ CI exercises isolated PostgreSQL restores with plain SQL and pg_dump archives, a
 SQL checks use a dedicated read-only database role with a five-second statement timeout.
 The run reconciler advances phases and records the verdict, reason and check results before cleanup.
 The cleanup finalizer removes run workspaces and abandoned staging files, retrying until deletion completes.
+Trials can use a five-field cron schedule with an IANA time zone (UTC by default). `Forbid` skips overlapping runs,
+while `Allow` permits separate isolated runs. Missed ticks coalesce into one execution after a restart. A trial without
+a schedule runs once per resource generation. `timeLimitSeconds` bounds the execution and cleanup remains retryable.
 
 ### Local development
 

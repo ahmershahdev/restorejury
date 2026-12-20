@@ -74,6 +74,15 @@ items:
                       type: string
                       minLength: 1
                       maxLength: 128
+                    timeZone:
+                      type: string
+                      default: UTC
+                      minLength: 1
+                      maxLength: 128
+                    concurrencyPolicy:
+                      type: string
+                      default: Forbid
+                      enum: [Forbid, Allow]
                     checks:
                       type: array
                       minItems: 1
@@ -110,6 +119,12 @@ items:
                     observedGeneration:
                       type: integer
                       format: int64
+                    nextScheduledAt:
+                      type: string
+                      format: date-time
+                    scheduleError:
+                      type: string
+                      maxLength: 256
   - apiVersion: apiextensions.k8s.io/v1
     kind: CustomResourceDefinition
     metadata:
