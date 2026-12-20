@@ -208,6 +208,35 @@ class EvidenceIngestionTests {
 	}
 
 	@Test
+	void servesTheProductionDashboardWithFreshCspAndVersionedAssetCaching() throws Exception {
+		var homepage = get("/", null);
+		assertEquals(200, homepage.statusCode());
+		String csp = homepage.headers().firstValue("Content-Security-Policy").orElseThrow();
+		String nonce = csp.split("'nonce-")[1].split("'")[0];
+		assertTrue(homepage.body().contains("nonce=\"" + nonce + "\""));
+		assertTrue(!homepage.body().contains("__RESTOREJURY_NONCE__"));
+		assertTrue(csp.contains("'strict-dynamic'"));
+		assertEquals("no-store", homepage.headers().firstValue("Cache-Control").orElseThrow());
+		assertNotEquals(csp, get("/", null).headers().firstValue("Content-Security-Policy").orElseThrow());
+		var privatePage = get("/dashboard", null);
+		assertEquals(200, privatePage.statusCode());
+		assertEquals("noindex, nofollow", privatePage.headers().firstValue("X-Robots-Tag").orElseThrow());
+		assertTrue(privatePage.body().contains("BreadcrumbList"));
+		String assetPath = homepage.body().split("src=\"/assets/")[1].split("\"")[0];
+		var asset = get("/assets/" + assetPath, null);
+		assertEquals(200, asset.statusCode());
+		String cache = asset.headers().firstValue("Cache-Control").orElseThrow();
+		assertTrue(cache.contains("max-age=31536000"));
+		assertTrue(cache.contains("immutable"));
+		for (String file : List.of("/favicon.svg", "/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt")) {
+			var publicFile = get(file, null);
+			assertEquals(200, publicFile.statusCode());
+			assertTrue(publicFile.headers().firstValue("Cache-Control").orElseThrow().contains("max-age=900"));
+		}
+		assertEquals(401, get("/api/v1/trials", null).statusCode());
+	}
+
+	@Test
 	void exposesAuthenticatedPrometheusMetrics() throws Exception {
 		String uid = UUID.randomUUID().toString();
 		var trial = new RunEvidence.Trial(uid, "default", "scheduled", 1, "PostgreSQL", "18", "* * * * *", "UTC", 60);

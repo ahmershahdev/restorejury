@@ -1,0 +1,11 @@
+# RestoreJury
+
+> RestoreJury is a Kubernetes-based database backup restore testing and evidence system for PostgreSQL and MySQL.
+
+Restore trials fetch backups, verify their checksums, restore them in isolated namespaces, execute read-only checks, clean up temporary resources, and record recovery verdicts. The evidence API stores immutable run results in PostgreSQL.
+
+## Project resources
+
+- [RestoreJury](https://restorejury.ahmershah.dev/): Recovery evidence dashboard and project overview.
+- [Full project context](https://restorejury.ahmershah.dev/llms-full.txt): Architecture, run lifecycle, evidence API and limitations.
+- [Source repository](https://github.com/ahmershahdev/restorejury): Source code, README and project roadmap.
