@@ -85,6 +85,9 @@ Each API instance applies IP-based token-bucket limits before authentication. Co
 `Retry-After`. Limits use the direct connection peer address. For a reverse proxy, size the instance limits for its
 traffic and enforce per-client limits at the trusted ingress.
 
+Changed verdicts for the latest completed database trial can be recorded in a transactional notification queue.
+The queue preserves per-database ordering and uses expiring delivery leases so retries survive process restarts.
+
 ### Local development
 
 Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
