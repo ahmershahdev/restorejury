@@ -14,6 +14,7 @@ manual, so they are skipped, and nobody can show an auditor when the last one pa
 - Schedules recurring restore tests with explicit time zones and overlap policies
 - Measures per-phase recovery time and the age of restored data
 - Every trial runs in a throwaway namespace with no network path to production
+- Stores verdicts in a SHA-256 hash chain to detect changed or missing evidence
 - One resource for PostgreSQL and MySQL, whichever tool wrote the dump
 
 ## Status
@@ -53,6 +54,10 @@ then marks the run terminal. Completed runs can be backfilled when the evidence 
 Configure a separate `RESTOREJURY_READ_TOKEN` to read the latest recorded database trials, run history and verdicts
 through `/api/v1/trials`, `/api/v1/runs` and `/api/v1/verdicts`. Lists use keyset pagination with a maximum of 100 rows.
 The [OpenAPI contract](api/src/main/resources/openapi.yaml) is also available at `/api/v1/openapi.yaml`.
+Each durable verdict extends the evidence hash chain in the same transaction as its insertion. Run
+`java -jar api/target/api-0.1.0-SNAPSHOT.jar verify` with the evidence database configuration to check the chain.
+The command prints the record count and head hash for independent audit records, and returns a nonzero exit code if
+evidence has changed or records are missing.
 
 ### Local development
 
