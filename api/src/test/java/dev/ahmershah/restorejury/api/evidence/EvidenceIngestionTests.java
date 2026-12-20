@@ -228,6 +228,10 @@ class EvidenceIngestionTests {
 		String cache = asset.headers().firstValue("Cache-Control").orElseThrow();
 		assertTrue(cache.contains("max-age=31536000"));
 		assertTrue(cache.contains("immutable"));
+		String stylesheet = homepage.body().split("href=\"/assets/")[1].split("\"")[0];
+		var css = get("/assets/" + stylesheet, null);
+		assertEquals(200, css.statusCode());
+		assertTrue(!css.body().contains("data:font"));
 		for (String file : List.of("/favicon.svg", "/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt")) {
 			var publicFile = get(file, null);
 			assertEquals(200, publicFile.statusCode());
