@@ -15,6 +15,10 @@ final class DatabasePod {
 	}
 
 	static Pod manifest(TrialRun run, String namespace, Container container) {
+		return manifest(run, namespace, container, "/data", "/tmp");
+	}
+
+	static Pod manifest(TrialRun run, String namespace, Container container, String dataPath, String temporaryPath) {
 		Container isolated = new ContainerBuilder(container).withNewSecurityContext()
 			.withAllowPrivilegeEscalation(false)
 			.withReadOnlyRootFilesystem(true)
@@ -28,11 +32,11 @@ final class DatabasePod {
 			.endResources()
 			.addNewVolumeMount()
 			.withName("data")
-			.withMountPath("/data")
+			.withMountPath(dataPath)
 			.endVolumeMount()
 			.addNewVolumeMount()
 			.withName("tmp")
-			.withMountPath("/tmp")
+			.withMountPath(temporaryPath)
 			.endVolumeMount()
 			.addNewVolumeMount()
 			.withName("backup")

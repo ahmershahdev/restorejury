@@ -56,8 +56,8 @@ class KindMysqlTests {
 						restore.check(run, TIMEOUT).stream().map(check -> check.phase()).toList());
 				var pod = client.pods().inNamespace(RunWorkspace.namespaceName(run)).withName(MysqlPod.NAME);
 				var result = new PodCommands(pod, MysqlPod.NAME).execute(TIMEOUT, "mysql", "--no-defaults",
-						"--socket=/tmp/mysql.sock", "--user=root", "--skip-password", "--batch", "--skip-column-names",
-						"--database=trial", "--execute=SELECT id FROM accounts");
+						"--socket=/var/run/mysqld/mysqld.sock", "--user=root", "--skip-password", "--batch",
+						"--skip-column-names", "--database=trial", "--execute=SELECT id FROM accounts");
 				assertEquals(0, result.code());
 				assertEquals("7", result.output().strip());
 			}

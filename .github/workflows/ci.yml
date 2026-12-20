@@ -34,6 +34,9 @@ jobs:
       - run: ./mvnw --batch-mode verify
         env:
           RESTOREJURY_KIND_TEST: 'true'
+      - name: Inspect sandbox denials on failure
+        if: failure()
+        run: sudo dmesg | grep -i 'apparmor=.*denied' | tail -50 || true
 
   java:
     runs-on: ubuntu-latest

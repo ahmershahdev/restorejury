@@ -18,7 +18,7 @@ import io.fabric8.kubernetes.client.KubernetesClient;
 
 public final class MysqlRestore implements TrialExecution {
 
-	private static final String CLIENT = "mysql --no-defaults --protocol=SOCKET --socket=/tmp/mysql.sock "
+	private static final String CLIENT = "mysql --no-defaults --protocol=SOCKET --socket=/var/run/mysqld/mysqld.sock "
 			+ "--user=root --skip-password --binary-mode";
 
 	private static final Pattern INFRASTRUCTURE_ERROR = Pattern.compile("ERROR (1021|1041|1114|2002|2006|2013)\\b");
@@ -63,8 +63,8 @@ public final class MysqlRestore implements TrialExecution {
 	@Override
 	public List<CheckResult> check(TrialRun run, Duration timeout) throws IOException {
 		var commands = this.workspace.commands(run);
-		requireSuccess(commands.execute(timeout, "mysql", "--no-defaults", "--socket=/tmp/mysql.sock", "--user=root",
-				"--skip-password",
+		requireSuccess(commands.execute(timeout, "mysql", "--no-defaults", "--socket=/var/run/mysqld/mysqld.sock",
+				"--user=root", "--skip-password",
 				"--execute=DROP USER IF EXISTS 'restorejury_check'@'localhost'; "
 						+ "CREATE USER 'restorejury_check'@'localhost' IDENTIFIED BY ''; "
 						+ "GRANT SELECT ON trial.* TO 'restorejury_check'@'localhost';"));
@@ -72,9 +72,10 @@ public final class MysqlRestore implements TrialExecution {
 		Duration checkTimeout = timeout.compareTo(Duration.ofSeconds(10)) < 0 ? timeout : Duration.ofSeconds(10);
 		for (SqlCheck check : run.getSpec().trial().checks()) {
 			long start = System.nanoTime();
-			var result = commands.execute(checkTimeout, "mysql", "--no-defaults", "--socket=/tmp/mysql.sock",
-					"--user=restorejury_check", "--skip-password", "--batch", "--raw", "--skip-column-names",
-					"--binary-mode", "--database=trial", "--execute=SET SESSION MAX_EXECUTION_TIME=5000; "
+			var result = commands.execute(checkTimeout, "mysql", "--no-defaults",
+					"--socket=/var/run/mysqld/mysqld.sock", "--user=restorejury_check", "--skip-password", "--batch",
+					"--raw", "--skip-column-names", "--binary-mode", "--database=trial",
+					"--execute=SET SESSION MAX_EXECUTION_TIME=5000; "
 							+ "START TRANSACTION READ ONLY; /* restorejury check */ " + check.query());
 			results.add(evaluate(check, result, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)));
 		}
