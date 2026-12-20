@@ -5,6 +5,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -53,10 +54,16 @@ class KindOperatorTests {
 			gzip.write(dump);
 		}
 		byte[] encoded = encrypted.toByteArray();
+		byte[] truncated = Arrays.copyOf(encoded, encoded.length - 8);
 		String encodedChecksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(encoded));
+		String truncatedChecksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(truncated));
 		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		server.createContext("/", exchange -> {
-			byte[] body = exchange.getRequestURI().getPath().endsWith("encoded.dump") ? encoded : dump;
+			byte[] body = switch (exchange.getRequestURI().getPath()) {
+				case "/backups/encoded.dump" -> encoded;
+				case "/backups/truncated.dump" -> truncated;
+				default -> dump;
+			};
 			exchange.sendResponseHeaders(200, body.length);
 			try (var output = exchange.getResponseBody()) {
 				output.write(body);
@@ -78,16 +85,9 @@ class KindOperatorTests {
 						.addToStringData("AWS_SECRET_ACCESS_KEY", "fixture-secret")
 						.build())
 					.create();
-				client
-					.resource(new SecretBuilder().withNewMetadata()
-						.withName("decrypt-key")
-						.withNamespace(namespace)
-						.endMetadata()
-						.addToStringData("tink-keyset.json",
-								TinkJsonProtoKeysetFormat.serializeKeyset(keyset, configuration,
-										InsecureSecretKeyAccess.get()))
-						.build())
-					.create();
+				createKeysetSecret(client, namespace, "decrypt-key", keyset);
+				createKeysetSecret(client, namespace, "wrong-key",
+						KeysetHandle.generateNew(PredefinedStreamingAeadParameters.AES256_GCM_HKDF_1MB, configuration));
 				rejectSpoofedRun(client, namespace, spec(endpoint, checksum));
 				TrialRun interrupted = interruptedRun(client, namespace, spec(endpoint, checksum));
 				try (var context = new SpringApplicationBuilder(OperatorApplication.class)
@@ -114,6 +114,15 @@ class KindOperatorTests {
 					assertVerdict(client, good, Phase.Passed);
 					assertVerdict(client, bad, Phase.Failed);
 					assertVerdict(client, mysql, Phase.Passed);
+					var wrongSource = new TrialSpec.BackupSource("backups", "encoded.dump", encodedChecksum,
+							"us-east-1", endpoint, "reader", TrialSpec.Compression.Gzip, "wrong-key");
+					var truncatedSource = new TrialSpec.BackupSource("backups", "truncated.dump", truncatedChecksum,
+							"us-east-1", endpoint, "reader", TrialSpec.Compression.Gzip, "decrypt-key");
+					assertInvalidEncodedBackup(client, namespace, "wrong-key", wrongSource, plain);
+					assertInvalidEncodedBackup(client, namespace, "truncated", truncatedSource, plain);
+					RestoreTrial wrongVersion = createTrial(client, namespace, "wrong-version",
+							new TrialSpec(plain.source(), TrialSpec.Engine.PostgreSQL, "99", null, plain.checks(), 25));
+					assertVerdict(client, wrongVersion, Phase.Error);
 				}
 			}
 			finally {
@@ -123,6 +132,28 @@ class KindOperatorTests {
 		finally {
 			server.stop(0);
 		}
+	}
+
+	private void createKeysetSecret(KubernetesClient client, String namespace, String name, KeysetHandle keyset)
+			throws Exception {
+		client
+			.resource(new SecretBuilder().withNewMetadata()
+				.withName(name)
+				.withNamespace(namespace)
+				.endMetadata()
+				.addToStringData("tink-keyset.json",
+						TinkJsonProtoKeysetFormat.serializeKeyset(keyset, StreamingAeadConfig2026.get(),
+								InsecureSecretKeyAccess.get()))
+				.build())
+			.create();
+	}
+
+	private void assertInvalidEncodedBackup(KubernetesClient client, String namespace, String name,
+			TrialSpec.BackupSource source, TrialSpec plain) {
+		RestoreTrial trial = createTrial(client, namespace, name,
+				new TrialSpec(source, plain.engine(), plain.engineVersion(), null, plain.checks(), 300));
+		assertEquals("Encrypted backup authentication failed",
+				assertVerdict(client, trial, Phase.Failed).getStatus().reason());
 	}
 
 	private void rejectSpoofedRun(KubernetesClient client, String namespace, TrialSpec spec) {
@@ -163,7 +194,7 @@ class KindOperatorTests {
 		return client.resource(trial).create();
 	}
 
-	private void assertVerdict(KubernetesClient client, RestoreTrial trial, Phase expected) {
+	private TrialRun assertVerdict(KubernetesClient client, RestoreTrial trial, Phase expected) {
 		RestoreTrial completed = client.resources(RestoreTrial.class)
 			.inNamespace(trial.getMetadata().getNamespace())
 			.withName(trial.getMetadata().getName())
@@ -193,6 +224,7 @@ class KindOperatorTests {
 					.stream()
 					.filter(item -> trial.getMetadata().getUid().equals(item.getSpec().trialUid()))
 					.count());
+		return run;
 	}
 
 	private TrialSpec spec(String endpoint, String checksum) {

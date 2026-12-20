@@ -41,6 +41,8 @@ For compressed objects, set `source.compression` to `Gzip`. For authenticated en
 `tink-keyset.json`. Encrypt using Tink AES256_GCM_HKDF_1MB with empty associated data and compress before encrypting
 when both are enabled. The SHA-256 in `source.sha256` always covers the stored object as fetched. Decoded backups are
 bounded to 2 GiB and verified again after staging into the isolated workspace.
+CI exercises truncated and wrongly encrypted objects, unavailable engine versions and exhausted database storage.
+The verdict distinguishes invalid backup content (`Failed`) from infrastructure failures (`Error`).
 
 ### Local development
 

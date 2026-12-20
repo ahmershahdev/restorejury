@@ -14,6 +14,7 @@ import dev.ahmershah.restorejury.core.Phase;
 import dev.ahmershah.restorejury.core.Verdict;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import dev.ahmershah.restorejury.operator.resources.TrialSpec;
+import io.fabric8.kubernetes.api.model.Quantity;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfEnvironmentVariable(named = "RESTOREJURY_KIND_TEST", matches = "true")
@@ -81,6 +83,42 @@ class KindRestoreTests {
 				setSpec(run, backup);
 				restore.stage(run, backup, TIMEOUT);
 				assertThrows(PostgresRestore.RestoreFailedException.class, () -> restore.restore(run, TIMEOUT));
+			}
+			finally {
+				restore.cleanup(run);
+				client.namespaces()
+					.withName(RunWorkspace.namespaceName(run))
+					.waitUntilCondition(Objects::isNull, TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+				assertTrue(restore.cleanup(run));
+			}
+		}
+	}
+
+	@Test
+	void classifiesExhaustedDatabaseStorageAsAnInfrastructureError() throws Exception {
+		Path backup = this.directory.resolve("full-disk.sql");
+		Files.writeString(backup,
+				"CREATE TABLE fill_disk AS SELECT md5(i::text) FROM generate_series(1,6000000) AS i;");
+		TrialRun run = new TrialRun();
+		run.getMetadata().setUid(UUID.randomUUID().toString());
+		run.getMetadata().setName("full-disk");
+		setSpec(run, backup);
+		try (var client = new KubernetesClientBuilder().build()) {
+			var restore = new PostgresRestore(client);
+			try {
+				var pod = PostgresPod.manifest(run, RunWorkspace.namespaceName(run));
+				var data = pod.getSpec()
+					.getVolumes()
+					.stream()
+					.filter(volume -> "data".equals(volume.getName()))
+					.findFirst()
+					.orElseThrow()
+					.getEmptyDir();
+				data.setMedium("Memory");
+				data.setSizeLimit(new Quantity("128Mi"));
+				new DatabaseWorkspace(client, PostgresPod.NAME).prepare(run, pod, TIMEOUT);
+				restore.stage(run, backup, TIMEOUT);
+				assertThrowsExactly(java.io.IOException.class, () -> restore.restore(run, TIMEOUT));
 			}
 			finally {
 				restore.cleanup(run);

@@ -95,6 +95,19 @@ class S3BackupFetcherTests {
 		}
 	}
 
+	@Test
+	void boundsDownloadedObjectSizeAndCleansPartialFile() throws Exception {
+		Path destination = this.directory.resolve("backup.dump");
+		String checksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(BACKUP));
+		try (S3BackupFetcher fetcher = fetcher(checksum)) {
+			assertThrows(IOException.class, () -> fetcher.fetch(destination, BACKUP.length - 1));
+		}
+		assertFalse(Files.exists(destination));
+		try (var files = Files.list(this.directory)) {
+			assertEquals(0, files.count());
+		}
+	}
+
 	private void assertOnlyDestinationRemains() throws IOException {
 		try (var files = Files.list(this.directory)) {
 			assertEquals(1, files.count());
