@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import io.fabric8.kubernetes.api.model.NamespaceBuilder;
+import io.fabric8.kubernetes.api.model.Quantity;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.server.mock.EnableKubernetesMockClient;
 import org.junit.jupiter.api.Test;
@@ -79,6 +80,23 @@ class RunWorkspaceTests {
 		this.client.network().v1().networkPolicies().inNamespace(namespace).withName("default-deny").edit(policy -> {
 			policy.getSpec().setPolicyTypes(List.of("Ingress"));
 			return policy;
+		});
+		assertThrows(IllegalStateException.class, () -> workspace.open(run));
+	}
+
+	@Test
+	void rejectsAlteredNamespaceSecurityAndResourceQuota() {
+		TrialRun run = run();
+		var workspace = new RunWorkspace(this.client);
+		String namespace = workspace.open(run);
+		this.client.resourceQuotas().inNamespace(namespace).withName("trial-limits").edit(quota -> {
+			quota.getSpec().getHard().put("pods", new Quantity("10"));
+			return quota;
+		});
+		assertThrows(IllegalStateException.class, () -> workspace.open(run));
+		this.client.namespaces().withName(namespace).edit(value -> {
+			value.getMetadata().getLabels().put("pod-security.kubernetes.io/enforce", "baseline");
+			return value;
 		});
 		assertThrows(IllegalStateException.class, () -> workspace.open(run));
 	}

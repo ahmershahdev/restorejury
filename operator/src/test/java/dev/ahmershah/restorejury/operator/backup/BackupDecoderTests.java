@@ -84,6 +84,21 @@ class BackupDecoderTests {
 		assertFalse(Files.exists(this.directory.resolve("decrypted.dump")));
 	}
 
+	@Test
+	void rejectsMissingInvalidKeysAndExpiredDecodingDeadline() throws Exception {
+		Path raw = this.directory.resolve("backup.dump");
+		try (var gzip = new GZIPOutputStream(Files.newOutputStream(raw))) {
+			gzip.write(new byte[128]);
+		}
+		var encrypted = source(Compression.None, "keyset");
+		for (String keyset : new String[] { null, " ", "{}" }) {
+			assertThrows(IOException.class, () -> BackupDecoder.decode(raw, encrypted, keyset, 1024, TIMEOUT));
+		}
+		assertThrows(IOException.class,
+				() -> BackupDecoder.decode(raw, source(Compression.Gzip, null), null, 1024, Duration.ZERO));
+		assertFalse(Files.exists(this.directory.resolve("decoded.dump")));
+	}
+
 	private static BackupSource source(Compression compression, String key) {
 		return new BackupSource("backups", "fixture", "a".repeat(64), "us-east-1", null, "reader", compression, key);
 	}
