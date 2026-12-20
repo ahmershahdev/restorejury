@@ -8,9 +8,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class RequestRateLimitTests {
 
@@ -46,6 +54,44 @@ class RequestRateLimitTests {
 		assertEquals(200, request(filter, SecurityConfiguration.INGEST_PATH, "192.0.2.1", "198.51.100.2").getStatus());
 		assertEquals(200, request(filter, "/api/v1/runs", "192.0.2.2", "198.51.100.2").getStatus());
 		assertEquals(200, request(filter, "/assets/index.js", "192.0.2.1", "198.51.100.2").getStatus());
+	}
+
+	@Test
+	void separatesAuthenticatedIntegritySubjectsFromSharedNetworkPeer() throws Exception {
+		var filter = new RequestRateLimitFilter(new TokenBuckets(16, () -> 0L), 1, 1, 1, 1);
+		assertEquals(200, integrityRequest(filter, "viewer", false));
+		assertEquals(429, integrityRequest(filter, "viewer", false));
+		assertEquals(200, integrityRequest(filter, "operator", false));
+		assertEquals(200, integrityRequest(filter, "operator", true));
+		assertEquals(429, integrityRequest(filter, "viewer", true));
+		assertEquals(429, request(filter, "/api/v1/integrity/verify", "192.0.2.1", "198.51.100.2").getStatus());
+	}
+
+	@Test
+	void rejectsInvalidRatePolicies() {
+		assertThrows(IllegalArgumentException.class, () -> new TokenBuckets.Policy(0, 1));
+		assertThrows(IllegalArgumentException.class, () -> new TokenBuckets.Policy(100_001, 1));
+		assertThrows(IllegalArgumentException.class, () -> new TokenBuckets.Policy(1, 0));
+		assertThrows(IllegalArgumentException.class, () -> new TokenBuckets.Policy(1, 2));
+	}
+
+	private int integrityRequest(RequestRateLimitFilter filter, String subject, boolean bearer) throws Exception {
+		var user = mock(OidcUser.class);
+		when(user.getSubject()).thenReturn(subject);
+		var authentication = UsernamePasswordAuthenticationToken.authenticated(user, "", java.util.List.of());
+		var session = new MockHttpSession();
+		session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+				new SecurityContextImpl(authentication));
+		var request = new MockHttpServletRequest("POST", "/api/v1/integrity/verify");
+		request.setServletPath("/api/v1/integrity/verify");
+		request.setRemoteAddr("192.0.2.1");
+		request.setSession(session);
+		if (bearer) {
+			request.addHeader("Authorization", "Bearer fixture");
+		}
+		var response = new MockHttpServletResponse();
+		filter.doFilter(request, response, new MockFilterChain());
+		return response.getStatus();
 	}
 
 	private MockHttpServletResponse request(RequestRateLimitFilter filter, String path, String peer, String forwarded)
