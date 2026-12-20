@@ -1,0 +1,7 @@
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
+WORKDIR /work
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY playwright.production.config.ts ./
+COPY production/ ./production/
+CMD ["npm", "exec", "playwright", "test", "--", "--config", "playwright.production.config.ts"]
