@@ -16,6 +16,7 @@ import dev.ahmershah.restorejury.operator.resources.TrialSpec;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TrialRunReconcilerTests {
@@ -37,6 +38,7 @@ class TrialRunReconcilerTests {
 		assertEquals(Phase.Passed, run.getStatus().verdict());
 		assertEquals(this.execution.checks, run.getStatus().checks());
 		assertEquals(List.of("prepare", "fetch", "restore", "check"), this.execution.actions);
+		reconcile(run, Phase.Passed);
 		assertTrue(this.reconciler.reconcile(run, null).isNoUpdate());
 	}
 
@@ -48,12 +50,14 @@ class TrialRunReconcilerTests {
 		reconcile(corrupt, Phase.Fetching);
 		reconcile(corrupt, Phase.Cleaning);
 		assertEquals(Phase.Failed, corrupt.getStatus().verdict());
+		reconcile(corrupt, Phase.Failed);
 		this.execution.failure = new IOException("storage unavailable");
 		TrialRun unavailable = run();
 		reconcile(unavailable, Phase.Pending);
 		reconcile(unavailable, Phase.Fetching);
 		reconcile(unavailable, Phase.Cleaning);
 		assertEquals(Phase.Error, unavailable.getStatus().verdict());
+		reconcile(unavailable, Phase.Error);
 	}
 
 	@Test
@@ -63,6 +67,21 @@ class TrialRunReconcilerTests {
 		reconcile(run, Phase.Cleaning);
 		assertEquals(Phase.Error, run.getStatus().verdict());
 		assertTrue(this.execution.actions.isEmpty());
+	}
+
+	@Test
+	void resumesCleaningAfterRestartAndRetainsFinalizerUntilDone() {
+		TrialRun run = run();
+		run.setStatus(new TrialRun.Status(Phase.Cleaning, "All checks passed", CLOCK.instant().toString(), null,
+				Phase.Passed, this.execution.checks));
+		this.execution.cleanupReady = false;
+		assertTrue(this.reconciler.reconcile(run, null).isNoUpdate());
+		assertEquals(Phase.Cleaning, run.getStatus().phase());
+		assertFalse(this.reconciler.cleanup(run, null).isRemoveFinalizer());
+		this.execution.cleanupReady = true;
+		reconcile(run, Phase.Passed);
+		assertEquals(CLOCK.instant().toString(), run.getStatus().finishedAt());
+		assertTrue(this.reconciler.cleanup(run, null).isRemoveFinalizer());
 	}
 
 	private TrialRun run() {
@@ -84,6 +103,8 @@ class TrialRunReconcilerTests {
 		private final List<CheckResult> checks = List.of(new CheckResult("fixture", Phase.Passed, "matched", 1));
 
 		private IOException failure;
+
+		private boolean cleanupReady = true;
 
 		@Override
 		public void prepare(TrialRun run, Duration timeout) {
@@ -107,6 +128,12 @@ class TrialRunReconcilerTests {
 		public List<CheckResult> check(TrialRun run, Duration timeout) {
 			this.actions.add("check");
 			return this.checks;
+		}
+
+		@Override
+		public boolean cleanup(TrialRun run) {
+			this.actions.add("cleanup");
+			return this.cleanupReady;
 		}
 
 	}

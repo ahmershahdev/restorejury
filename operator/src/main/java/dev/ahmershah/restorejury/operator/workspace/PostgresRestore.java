@@ -2,7 +2,6 @@ package dev.ahmershah.restorejury.operator.workspace;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
@@ -58,13 +57,14 @@ public final class PostgresRestore implements TrialExecution {
 		var credentials = data.containsKey("AWS_SESSION_TOKEN")
 				? AwsSessionCredentials.create(accessKey, secretKey, credential(data, "AWS_SESSION_TOKEN"))
 				: AwsBasicCredentials.create(accessKey, secretKey);
-		Path file = Files.createTempFile("restorejury-", ".dump");
+		Path directory = RunStaging.create(run);
+		Path file = directory.resolve("backup.dump");
 		try (var fetcher = new S3BackupFetcher(source, StaticCredentialsProvider.create(credentials), timeout)) {
 			fetcher.fetch(file, 2L * 1024 * 1024 * 1024);
 			stage(run, file, timeout);
 		}
 		finally {
-			Files.deleteIfExists(file);
+			RunStaging.remove(directory);
 		}
 	}
 
@@ -102,6 +102,12 @@ public final class PostgresRestore implements TrialExecution {
 	@Override
 	public List<CheckResult> check(TrialRun run, Duration timeout) throws IOException {
 		return new PostgresChecks(this.client).run(run, timeout);
+	}
+
+	@Override
+	public boolean cleanup(TrialRun run) throws IOException {
+		RunStaging.remove(run);
+		return new RunWorkspace(this.client).close(run);
 	}
 
 	private PodResource pod(TrialRun run) {
