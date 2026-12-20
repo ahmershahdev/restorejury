@@ -143,6 +143,14 @@ class KindOperatorTests {
 							new TrialSpec(plain.source(), TrialSpec.Engine.PostgreSQL, "99", null, plain.checks(), 25));
 					assertVerdict(client, wrongVersion, Phase.Error);
 					assertEquals(7, recorded.size());
+					var activity = recorded.values()
+						.stream()
+						.filter(evidence -> evidence.trial().name().equals("good"))
+						.findFirst()
+						.orElseThrow()
+						.events();
+					assertEquals(List.of(Phase.Pending, Phase.Fetching, Phase.Restoring, Phase.Checking, Phase.Cleaning,
+							Phase.Passed), activity.stream().map(RunEvidence.Event::phase).toList());
 				}
 			}
 			finally {

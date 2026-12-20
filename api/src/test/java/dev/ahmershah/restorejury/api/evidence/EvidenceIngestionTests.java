@@ -74,6 +74,7 @@ class EvidenceIngestionTests {
 		UUID id = UUID.randomUUID();
 		var evidence = EvidenceRepositoryTests.evidence(id, Phase.Passed);
 		String body = this.json.writeValueAsString(evidence);
+		assertTrue(!this.json.readTree(body).has("events"));
 		assertEquals(401, post(body, null));
 		assertEquals(401, post(body, UUID.randomUUID().toString()));
 		assertEquals(401, post(body, READ_TOKEN));
@@ -83,6 +84,24 @@ class EvidenceIngestionTests {
 		assertEquals(409,
 				post(this.json.writeValueAsString(EvidenceRepositoryTests.evidence(id, Phase.Failed)), TOKEN));
 		assertEquals(evidence, this.repository.find(id).orElseThrow());
+	}
+
+	@Test
+	void preservesTimestampedActivityAndHashChain() throws Exception {
+		var trial = new RunEvidence.Trial(UUID.randomUUID().toString(), "default", "activity", 1, "PostgreSQL", "18",
+				null, "UTC", 300);
+		var event = new RunEvidence.Event("2026-12-20T09:00:00Z", Phase.Passed, "<script>fixture</script>");
+		var evidence = new RunEvidence(UUID.randomUUID(), trial, "activity-run", Phase.Passed, "Fixture", null,
+				"2026-12-20T09:00:00Z", List.of(), Map.of(), null, List.of(event));
+		String body = this.json.writeValueAsString(evidence);
+		assertEquals(201, post(body, TOKEN));
+		assertEquals(204, post(body, TOKEN));
+		assertEquals(evidence, this.repository.find(evidence.id()).orElseThrow());
+		var run = this.json.readTree(get("/api/v1/runs/" + evidence.id(), READ_TOKEN).body());
+		assertEquals(event.message(), run.get("events").get(0).get("message").asString());
+		assertTrue(this.verifier.verify().valid());
+		var report = get("/api/v1/reports/" + trial.uid() + "?from=2026-12-20&to=2026-12-20&format=html", READ_TOKEN);
+		assertTrue(report.body().contains("&lt;script&gt;fixture&lt;/script&gt;"));
 	}
 
 	@Test

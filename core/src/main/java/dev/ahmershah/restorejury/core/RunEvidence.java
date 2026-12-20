@@ -6,8 +6,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 public record RunEvidence(UUID id, Trial trial, String runName, Phase verdict, String reason, String startedAt,
-		String finishedAt, List<CheckResult> checks, Map<String, Long> phaseDurationsMillis, DataAge dataAge) {
+		String finishedAt, List<CheckResult> checks, Map<String, Long> phaseDurationsMillis, DataAge dataAge,
+		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<Event> events) {
 
 	public RunEvidence {
 		Objects.requireNonNull(id);
@@ -23,11 +26,29 @@ public record RunEvidence(UUID id, Trial trial, String runName, Phase verdict, S
 		}
 		checks = checks == null ? List.of() : List.copyOf(checks);
 		phaseDurationsMillis = phaseDurationsMillis == null ? Map.of() : Map.copyOf(phaseDurationsMillis);
+		events = events == null ? List.of() : List.copyOf(events);
+		if (events.size() > 8) {
+			throw new IllegalArgumentException("Too many activity events");
+		}
 		if (checks.size() > 100 || checks.stream().anyMatch(check -> check.durationMillis() < 0)
 				|| phaseDurationsMillis.entrySet()
 					.stream()
 					.anyMatch(entry -> Phase.valueOf(entry.getKey()).isTerminal() || entry.getValue() < 0)) {
 			throw new IllegalArgumentException("Invalid evidence measurements");
+		}
+	}
+
+	public RunEvidence(UUID id, Trial trial, String runName, Phase verdict, String reason, String startedAt,
+			String finishedAt, List<CheckResult> checks, Map<String, Long> phaseDurationsMillis, DataAge dataAge) {
+		this(id, trial, runName, verdict, reason, startedAt, finishedAt, checks, phaseDurationsMillis, dataAge,
+				List.of());
+	}
+
+	public record Event(String occurredAt, Phase phase, String message) {
+		public Event {
+			occurredAt = Instant.parse(occurredAt).toString();
+			Objects.requireNonNull(phase);
+			validateText(message, 2048);
 		}
 	}
 

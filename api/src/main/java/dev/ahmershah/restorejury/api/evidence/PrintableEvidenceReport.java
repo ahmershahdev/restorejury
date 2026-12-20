@@ -65,6 +65,14 @@ final class PrintableEvidenceReport {
 				}
 				html.append("</tbody></table>");
 			}
+			if (!run.events().isEmpty()) {
+				html.append("<h3>Activity log</h3><ol>");
+				for (var event : run.events()) {
+					html.append("<li>%s · %s · %s</li>".formatted(escape(event.occurredAt()), event.phase(),
+							escape(event.message())));
+				}
+				html.append("</ol>");
+			}
 			html.append("</article>");
 		}
 		return html.append("</body></html>").toString();

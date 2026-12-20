@@ -5,6 +5,7 @@ import java.util.Map;
 
 import dev.ahmershah.restorejury.core.CheckResult;
 import dev.ahmershah.restorejury.core.Phase;
+import dev.ahmershah.restorejury.core.RunEvidence;
 import io.fabric8.kubernetes.api.model.Namespaced;
 import io.fabric8.kubernetes.client.CustomResource;
 import io.fabric8.kubernetes.model.annotation.Group;
@@ -19,18 +20,26 @@ public class TrialRun extends CustomResource<TrialRun.Spec, TrialRun.Status> imp
 
 	public record Status(Phase phase, String reason, String startedAt, String finishedAt, Phase verdict,
 			List<CheckResult> checks, String phaseStartedAt, Map<String, Long> phaseDurationsMillis, DataAge dataAge,
-			boolean evidencePublished) {
+			boolean evidencePublished, List<RunEvidence.Event> events) {
 
 		public Status {
 			checks = checks == null ? List.of() : List.copyOf(checks);
 			phaseDurationsMillis = phaseDurationsMillis == null ? Map.of() : Map.copyOf(phaseDurationsMillis);
+			events = events == null ? List.of() : List.copyOf(events);
+		}
+
+		public Status(Phase phase, String reason, String startedAt, String finishedAt, Phase verdict,
+				List<CheckResult> checks, String phaseStartedAt, Map<String, Long> phaseDurationsMillis,
+				DataAge dataAge, boolean evidencePublished) {
+			this(phase, reason, startedAt, finishedAt, verdict, checks, phaseStartedAt, phaseDurationsMillis, dataAge,
+					evidencePublished, List.of());
 		}
 
 		public Status(Phase phase, String reason, String startedAt, String finishedAt, Phase verdict,
 				List<CheckResult> checks, String phaseStartedAt, Map<String, Long> phaseDurationsMillis,
 				DataAge dataAge) {
 			this(phase, reason, startedAt, finishedAt, verdict, checks, phaseStartedAt, phaseDurationsMillis, dataAge,
-					false);
+					false, List.of());
 		}
 
 		public Status(Phase phase, String reason, String startedAt, String finishedAt, Phase verdict,
@@ -44,7 +53,7 @@ public class TrialRun extends CustomResource<TrialRun.Spec, TrialRun.Status> imp
 
 		public Status withPhase(Phase phase, boolean published) {
 			return new Status(phase, this.reason, this.startedAt, this.finishedAt, this.verdict, this.checks,
-					this.phaseStartedAt, this.phaseDurationsMillis, this.dataAge, published);
+					this.phaseStartedAt, this.phaseDurationsMillis, this.dataAge, published, this.events);
 		}
 
 	}

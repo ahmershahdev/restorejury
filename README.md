@@ -66,6 +66,8 @@ Download an evidence report at `/api/v1/reports/{uid}?from=2026-12-01&to=2026-12
 `format=html` for a printable report. Dates are inclusive in UTC. Reports include the full matching evidence,
 verdict totals and global chain verification from a consistent database snapshot. Use a shorter range when the
 report exceeds 500 runs or 8 MiB of evidence.
+New runs include a bounded activity log with timestamped operator phase transitions and reasons. The log survives
+operator restarts and is included in stored evidence and printable reports.
 
 ### Local development
 
