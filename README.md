@@ -69,7 +69,10 @@ report exceeds 500 runs or 8 MiB of evidence.
 
 ### Local development
 
-Use Java 21 and Node.js 24 LTS. Run `./mvnw verify` (Windows: `mvnw.cmd verify`) from the repository root.
+Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
+`web/`, then run `./mvnw clean verify` (Windows: `mvnw.cmd clean verify`) from the repository root. The API's
+executable JAR includes the production dashboard, served on the same origin at `/`. HTML receives a fresh CSP nonce
+per response; content-hashed assets are cached for one year and evidence responses are never stored by HTTP caches.
 For the web workspace, run `npm ci --ignore-scripts` inside `web/` followed by `npm run lint`,
 `npm run typecheck` and `npm test`.
 `npm run dev` starts the local web development server. Set `RESTOREJURY_API_ORIGIN` to the API server's origin

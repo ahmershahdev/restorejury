@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Overview } from './Overview'
 
 export function Brand() {
@@ -16,13 +16,26 @@ export function App() {
 
   function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    window.history.pushState(null, '', '/dashboard')
     setConnected(true)
   }
 
   function disconnect() {
+    window.history.replaceState(null, '', '/')
     setConnected(false)
     setToken('')
   }
+
+  useEffect(() => {
+    function navigate() {
+      if (window.location.pathname === '/') {
+        setConnected(false)
+        setToken('')
+      }
+    }
+    window.addEventListener('popstate', navigate)
+    return () => window.removeEventListener('popstate', navigate)
+  }, [])
 
   return (
     <div className="shell">
@@ -37,15 +50,14 @@ export function App() {
             <p className="eyebrow">Database recovery intelligence</p>
             <h1>Confidence begins<br />with a restore<span>.</span></h1>
             <p>Verify that your backups recover. See the verdict, data freshness and recovery time for every recorded database.</p>
-            <div className="lifecycle" aria-label="Restore trial lifecycle">
-              {['Fetch', 'Restore', 'Check', 'Clean'].map(phase => <span key={phase}>{phase}</span>)}
-              <strong>Verdict</strong>
-            </div>
+            <ol className="lifecycle" aria-label="Restore trial lifecycle">
+              {['Fetch', 'Restore', 'Check', 'Clean', 'Verdict'].map(phase => <li key={phase}>{phase}</li>)}
+            </ol>
           </section>
           <section className="connect-panel" aria-labelledby="connect-title">
             <div className="panel-mark"><img src="/favicon.svg" alt="" width="48" height="48" /></div>
             <h2 id="connect-title">Connect to your evidence</h2>
-            <p>Enter the read token configured for your RestoreJury API. The token stays in this browser tab until you disconnect.</p>
+            <p>Enter the read token configured for your RestoreJury API. It stays in memory for this browser session.</p>
             <form onSubmit={connect}>
               <label htmlFor="read-token">Read token</label>
               <input id="read-token" type="password" required minLength={32} autoComplete="off"

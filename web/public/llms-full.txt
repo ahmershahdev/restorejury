@@ -1,0 +1,29 @@
+# RestoreJury
+
+RestoreJury verifies that existing database backups can be restored. It runs isolated restore tests on Kubernetes, checks data with read-only credentials, and records durable evidence. Supported database engines are PostgreSQL and MySQL.
+
+## What a restore trial does
+
+- RestoreTrial (restorejury.ahmershah.dev/v1alpha1) defines a backup source, database engine and version, schedule, checks, and time limit.
+- TrialRun records one execution, progressing through Pending, Fetching, Restoring, Checking and Cleaning. Terminal verdicts are Passed, Failed or Error.
+- Failed means the backup or its recovery checks failed. Error means the test could not complete.
+- Backups are read from S3-compatible storage, checked against their SHA-256 checksum and optionally decrypted or decompressed.
+- Each run uses a separate namespace, restricted pod security, default-deny networking, resource limits and cleanup finalizers. Checks run as a read-only database user with a statement timeout.
+- Scheduled runs support cron, time zones and concurrency rules. Measurements include phase durations and data age when configured.
+
+## Evidence and dashboard
+
+The operator publishes immutable completed evidence to a PostgreSQL-backed API. The authenticated REST API provides trial summaries, run evidence and verdicts, keyset pagination, an OpenAPI contract, and date-range reports in JSON and printable HTML. A SHA-256 hash chain and verification command detect evidence changes. Prometheus metrics and alert rules surface failed and overdue recorded trials.
+
+The dashboard displays the latest completed verdict, measured data age and recovery time for each recorded database. Missing measurements are shown as unavailable. Evidence access requires authorization.
+
+## Development and deployment
+
+The project uses Java 21, Spring Boot, Java Operator SDK, PostgreSQL, Flyway, React, TypeScript and Vite. Tests include Testcontainers and disposable kind clusters. Production builds host the dashboard and evidence API on the same origin without embedding API credentials in browser assets.
+
+RestoreJury performs recovery validation on existing backup files in isolated temporary databases. See the repository README and roadmap for supported features and release progress.
+
+## Links
+
+- https://restorejury.ahmershah.dev/
+- https://github.com/ahmershahdev/restorejury
