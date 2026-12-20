@@ -26,6 +26,7 @@ The workspace manager provisions a namespace for each run with restricted Pod Se
 policy, resource quotas and bounded backup storage.
 
 CI exercises the isolated PostgreSQL restore service with plain SQL and pg_dump archives on kind.
+SQL checks use a dedicated read-only database role with a five-second statement timeout.
 
 ### Local development
 

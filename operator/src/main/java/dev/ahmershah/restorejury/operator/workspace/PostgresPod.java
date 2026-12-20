@@ -44,6 +44,10 @@ final class PostgresPod {
 			.withImage("postgres:" + version + "-bookworm")
 			.withCommand("sh", "-ec",
 					"initdb -D /data/pg --auth-local=peer --auth-host=reject; "
+							+ "printf '%s\\n' 'restorejury postgres restorejury_check' >> /data/pg/pg_ident.conf; "
+							+ "{ printf '%s\\n' 'local trial restorejury_check peer map=restorejury'; "
+							+ "cat /data/pg/pg_hba.conf; } > /data/pg/pg_hba.new; "
+							+ "mv /data/pg/pg_hba.new /data/pg/pg_hba.conf; "
 							+ "exec postgres -D /data/pg -c listen_addresses='' -c unix_socket_directories=/tmp")
 			.addNewEnv()
 			.withName("PGHOST")
