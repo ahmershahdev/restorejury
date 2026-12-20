@@ -1,0 +1,160 @@
+package dev.ahmershah.restorejury.operator;
+
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+
+import com.sun.net.httpserver.HttpServer;
+import dev.ahmershah.restorejury.core.Phase;
+import dev.ahmershah.restorejury.operator.reconcile.RestoreTrialReconciler;
+import dev.ahmershah.restorejury.operator.resources.RestoreTrial;
+import dev.ahmershah.restorejury.operator.resources.TrialRun;
+import dev.ahmershah.restorejury.operator.resources.TrialSpec;
+import dev.ahmershah.restorejury.operator.workspace.RunWorkspace;
+import io.fabric8.kubernetes.api.model.NamespaceBuilder;
+import io.fabric8.kubernetes.api.model.SecretBuilder;
+import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClientBuilder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+@EnabledIfEnvironmentVariable(named = "RESTOREJURY_KIND_TEST", matches = "true")
+class KindOperatorTests {
+
+	@Test
+	void runsGoodAndCorruptBackupsAndResumesCleanup() throws Exception {
+		byte[] dump = "CREATE TABLE accounts (id integer); INSERT INTO accounts VALUES (7);"
+			.getBytes(StandardCharsets.UTF_8);
+		String checksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(dump));
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		server.createContext("/", exchange -> {
+			exchange.sendResponseHeaders(200, dump.length);
+			try (var output = exchange.getResponseBody()) {
+				output.write(dump);
+			}
+		});
+		server.start();
+		String namespace = "fixture-" + UUID.randomUUID();
+		String endpoint = "http://127.0.0.1:" + server.getAddress().getPort();
+		try (KubernetesClient client = new KubernetesClientBuilder().build()) {
+			client.resource(new NamespaceBuilder().withNewMetadata().withName(namespace).endMetadata().build())
+				.create();
+			try {
+				client
+					.resource(new SecretBuilder().withNewMetadata()
+						.withName("reader")
+						.withNamespace(namespace)
+						.endMetadata()
+						.addToStringData("AWS_ACCESS_KEY_ID", "fixture-access")
+						.addToStringData("AWS_SECRET_ACCESS_KEY", "fixture-secret")
+						.build())
+					.create();
+				rejectSpoofedRun(client, namespace, spec(endpoint, checksum));
+				TrialRun interrupted = interruptedRun(client, namespace, spec(endpoint, checksum));
+				try (var context = new SpringApplicationBuilder(OperatorApplication.class)
+					.properties("restorejury.namespace=" + namespace, "spring.main.banner-mode=off")
+					.run()) {
+					assertNotNull(context);
+					TrialRun resumed = client.resources(TrialRun.class)
+						.inNamespace(namespace)
+						.withName(interrupted.getMetadata().getName())
+						.waitUntilCondition(run -> run != null && run.getStatus() != null
+								&& run.getStatus().phase() == Phase.Passed, 240, TimeUnit.SECONDS);
+					assertNull(client.namespaces().withName(RunWorkspace.namespaceName(resumed)).get());
+					RestoreTrial good = createTrial(client, namespace, "good", spec(endpoint, checksum));
+					RestoreTrial bad = createTrial(client, namespace, "bad", spec(endpoint, "0".repeat(64)));
+					assertVerdict(client, good, Phase.Passed);
+					assertVerdict(client, bad, Phase.Failed);
+				}
+			}
+			finally {
+				client.namespaces().withName(namespace).delete();
+			}
+		}
+		finally {
+			server.stop(0);
+		}
+	}
+
+	private void rejectSpoofedRun(KubernetesClient client, String namespace, TrialSpec spec) {
+		RestoreTrial trial = createTrial(client, namespace, "spoof-test", spec);
+		TrialRun spoof = new TrialRun();
+		spoof.getMetadata().setNamespace(namespace);
+		spoof.getMetadata()
+			.setName("trial-" + trial.getMetadata().getUid() + "-" + trial.getMetadata().getGeneration());
+		spoof.setSpec(new TrialRun.Spec(trial.getMetadata().getName(), trial.getMetadata().getUid(),
+				trial.getMetadata().getGeneration(), spec));
+		spoof = client.resource(spoof).create();
+		try {
+			assertThrows(IllegalStateException.class, () -> new RestoreTrialReconciler(client).reconcile(trial, null));
+		}
+		finally {
+			client.resource(spoof).delete();
+			client.resource(trial).delete();
+		}
+	}
+
+	private TrialRun interruptedRun(KubernetesClient client, String namespace, TrialSpec spec) {
+		TrialRun run = new TrialRun();
+		run.getMetadata().setName("interrupted");
+		run.getMetadata().setNamespace(namespace);
+		run.setSpec(new TrialRun.Spec("fixture", "fixture-uid", 1, spec));
+		run = client.resource(run).create();
+		new RunWorkspace(client).open(run);
+		run.setStatus(new TrialRun.Status(Phase.Cleaning, "All checks passed", Instant.now().toString(), null,
+				Phase.Passed, List.of()));
+		return client.resource(run).updateStatus();
+	}
+
+	private RestoreTrial createTrial(KubernetesClient client, String namespace, String name, TrialSpec spec) {
+		RestoreTrial trial = new RestoreTrial();
+		trial.getMetadata().setName(name);
+		trial.getMetadata().setNamespace(namespace);
+		trial.setSpec(spec);
+		return client.resource(trial).create();
+	}
+
+	private void assertVerdict(KubernetesClient client, RestoreTrial trial, Phase expected) {
+		RestoreTrial completed = client.resources(RestoreTrial.class)
+			.inNamespace(trial.getMetadata().getNamespace())
+			.withName(trial.getMetadata().getName())
+			.waitUntilCondition(resource -> resource != null && resource.getStatus() != null
+					&& resource.getStatus().lastPhase() != null && resource.getStatus().lastPhase().isTerminal(), 240,
+					TimeUnit.SECONDS);
+		assertEquals(expected, completed.getStatus().lastPhase());
+		TrialRun run = client.resources(TrialRun.class)
+			.inNamespace(trial.getMetadata().getNamespace())
+			.withName(completed.getStatus().lastRunName())
+			.require();
+		assertEquals(expected, run.getStatus().verdict());
+		assertNotNull(run.getStatus().finishedAt());
+		assertNull(client.namespaces().withName(RunWorkspace.namespaceName(run)).get());
+		assertEquals(1,
+				client.resources(TrialRun.class)
+					.inNamespace(trial.getMetadata().getNamespace())
+					.list()
+					.getItems()
+					.stream()
+					.filter(item -> trial.getMetadata().getUid().equals(item.getSpec().trialUid()))
+					.count());
+	}
+
+	private TrialSpec spec(String endpoint, String checksum) {
+		return new TrialSpec(
+				new TrialSpec.BackupSource("backups", "fixture.dump", checksum, "us-east-1", endpoint, "reader"),
+				TrialSpec.Engine.PostgreSQL, "18", null,
+				List.of(new TrialSpec.SqlCheck("account", "SELECT id FROM accounts", "7")), 300);
+	}
+
+}

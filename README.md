@@ -18,8 +18,8 @@ manual, so they are skipped, and nobody can show an auditor when the last one pa
 
 ## Status
 
-The Java and web build foundation and validated Kubernetes resources are in place. Restore execution is under
-development. The backup fetcher streams S3-compatible objects and publishes the local file only after SHA-256
+The PostgreSQL MVP is implemented and exercised on kind. The backup fetcher streams S3-compatible objects and
+publishes the local file only after SHA-256
 verification. The tasks for each milestone are in [docs/roadmap.md](docs/roadmap.md).
 
 The workspace manager provisions a namespace for each run with restricted Pod Security, a default-deny network
@@ -40,6 +40,11 @@ For the web workspace, run `npm ci --ignore-scripts` inside `web/` followed by `
 Apply the resource definitions to a disposable Kubernetes cluster with
 `kubectl apply -f operator/src/main/resources/crds/restorejury.yaml`. A `RestoreTrial` describes the backup and SQL
 checks. Each `TrialRun` carries an immutable input snapshot and a status subresource that records its phase.
+
+Build the operator with `./mvnw verify` and start it with `java -jar operator/target/operator-0.1.0-SNAPSHOT.jar`.
+It watches the `default` namespace by default. Set `--restorejury.namespace=<namespace>` to select another.
+The source Secret must contain `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, with permissions limited to reading
+the backup. Temporary credentials can also include `AWS_SESSION_TOKEN`.
 
 | Milestone | Target | Result |
 | --- | --- | --- |
