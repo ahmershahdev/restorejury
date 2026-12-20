@@ -75,6 +75,47 @@ class RequestRateLimitTests {
 		assertThrows(IllegalArgumentException.class, () -> new TokenBuckets.Policy(1, 2));
 	}
 
+	@Test
+	void preservesRecentlyActiveBucketsDuringIdlePruning() {
+		var clock = new AtomicLong();
+		var buckets = new TokenBuckets(2, clock::get);
+		var policy = new TokenBuckets.Policy(1, 1);
+		assertEquals(0, buckets.retryAfter("one", policy));
+		assertEquals(0, buckets.retryAfter("two", policy));
+		clock.addAndGet(Duration.ofSeconds(2).toNanos());
+		assertEquals(60, buckets.retryAfter("three", policy));
+		assertTrue(buckets.retryAfter("one", policy) > 0);
+	}
+
+	@Test
+	void usesPeerQuotaWhenAuthenticationIsInvalidOrSessionDisappears() throws Exception {
+		var filter = new RequestRateLimitFilter(new TokenBuckets(16, () -> 0L), 1, 1, 1, 1);
+		var request = new MockHttpServletRequest("POST", "/api/v1/integrity/verify") {
+			@Override
+			public jakarta.servlet.http.HttpSession getSession(boolean create) {
+				throw new IllegalStateException("Session expired during logout");
+			}
+		};
+		request.setServletPath("/api/v1/integrity/verify");
+		request.setRemoteAddr("192.0.2.1");
+		var response = new MockHttpServletResponse();
+		filter.doFilter(request, response, new MockFilterChain());
+		assertEquals(200, response.getStatus());
+		for (var auth : java.util.List.of(UsernamePasswordAuthenticationToken.unauthenticated("fixture", ""),
+				UsernamePasswordAuthenticationToken.authenticated("fixture", "", java.util.List.of()))) {
+			var invalid = new MockHttpServletRequest("POST", "/api/v1/integrity/verify");
+			invalid.setServletPath("/api/v1/integrity/verify");
+			invalid.setRemoteAddr("192.0.2.1");
+			var session = new MockHttpSession();
+			session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+					new SecurityContextImpl(auth));
+			invalid.setSession(session);
+			var denied = new MockHttpServletResponse();
+			filter.doFilter(invalid, denied, new MockFilterChain());
+			assertEquals(429, denied.getStatus());
+		}
+	}
+
 	private int integrityRequest(RequestRateLimitFilter filter, String subject, boolean bearer) throws Exception {
 		var user = mock(OidcUser.class);
 		when(user.getSubject()).thenReturn(subject);

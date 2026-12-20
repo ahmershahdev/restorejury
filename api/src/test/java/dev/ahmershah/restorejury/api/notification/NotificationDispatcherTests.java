@@ -27,11 +27,88 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 
 class NotificationDispatcherTests {
+
+	@Test
+	void rejectsUnsafeWebhookAndIncompleteSmtpConfiguration() {
+		var outbox = mock(NotificationOutbox.class);
+		var evidence = mock(EvidenceRepository.class);
+		var json = JsonMapper.builder().build();
+		var empty = new StaticListableBeanFactory().getBeanProvider(JavaMailSender.class);
+		String secret = UUID.randomUUID().toString();
+		for (String endpoint : List.of("relative", "//fixture.invalid", "https://user@fixture.invalid",
+				"https://fixture.invalid/#fragment", "ftp://fixture.invalid", "http://fixture.invalid")) {
+			assertThrows(IllegalArgumentException.class,
+					() -> new NotificationDispatcher(outbox, evidence, json, empty, endpoint, secret, "", ""));
+		}
+		assertThrows(IllegalArgumentException.class, () -> new NotificationDispatcher(outbox, evidence, json, empty,
+				"https://fixture.invalid", "short", "", ""));
+		assertThrows(IllegalArgumentException.class, () -> new NotificationDispatcher(outbox, evidence, json, empty, "",
+				"", "fixture@example.invalid", "sender@example.invalid"));
+		var mail = new StaticListableBeanFactory(Map.of("mail", mock(JavaMailSender.class)))
+			.getBeanProvider(JavaMailSender.class);
+		assertThrows(IllegalArgumentException.class,
+				() -> new NotificationDispatcher(outbox, evidence, json, mail, "", "", "fixture@example.invalid", ""));
+		try (var secure = new NotificationDispatcher(outbox, evidence, json, empty, "https://fixture.invalid", secret,
+				"", "")) {
+			when(outbox.channels()).thenReturn(List.of());
+			secure.dispatch();
+		}
+	}
+
+	@Test
+	void stopsDeliveryOnInterruptAndRetainsLeaseForRetry() {
+		UUID id = UUID.randomUUID();
+		var outbox = mock(NotificationOutbox.class);
+		var evidence = mock(EvidenceRepository.class);
+		var trial = new RunEvidence.Trial("uid", "default", "accounts", 1, "PostgreSQL", "18", null, "UTC", 300);
+		var run = new RunEvidence(id, trial, "run", Phase.Failed, "Fixture", null, "2026-12-20T09:00:00Z", List.of(),
+				Map.of(), null);
+		var delivery = new NotificationOutbox.Delivery(id, "webhook", Phase.Passed, 1, UUID.randomUUID());
+		when(outbox.channels()).thenReturn(List.of("webhook"));
+		when(outbox.claim("webhook")).thenReturn(Optional.of(delivery));
+		when(evidence.find(id)).thenReturn(Optional.of(run));
+		try (var dispatcher = new NotificationDispatcher(outbox, evidence, JsonMapper.builder().build(),
+				new StaticListableBeanFactory().getBeanProvider(JavaMailSender.class), "http://127.0.0.1:1/notify",
+				UUID.randomUUID().toString(), "", "")) {
+			Thread.currentThread().interrupt();
+			try {
+				dispatcher.dispatch();
+				assertTrue(Thread.currentThread().isInterrupted());
+			}
+			finally {
+				Thread.interrupted();
+			}
+			verify(outbox, never()).delivered(delivery);
+			verify(outbox, never()).retry(delivery, "InterruptedException");
+		}
+	}
+
+	@Test
+	void boundsDeliveriesPerChannelInEachPoll() {
+		var outbox = mock(NotificationOutbox.class);
+		var evidence = mock(EvidenceRepository.class);
+		var mail = mock(JavaMailSender.class);
+		var trial = new RunEvidence.Trial("uid", "default", "accounts", 1, "PostgreSQL", "18", null, "UTC", 300);
+		var run = new RunEvidence(UUID.randomUUID(), trial, "run", Phase.Failed, "Fixture", null,
+				"2026-12-20T09:00:00Z", List.of(), Map.of(), null);
+		var delivery = new NotificationOutbox.Delivery(run.id(), "email", Phase.Passed, 1, UUID.randomUUID());
+		when(outbox.channels()).thenReturn(List.of("email"));
+		when(outbox.claim("email")).thenReturn(Optional.of(delivery));
+		when(evidence.find(run.id())).thenReturn(Optional.of(run));
+		try (var dispatcher = new NotificationDispatcher(outbox, evidence, JsonMapper.builder().build(),
+				new StaticListableBeanFactory(Map.of("mail", mail)).getBeanProvider(JavaMailSender.class), "", "",
+				"fixture@example.invalid", "sender@example.invalid")) {
+			dispatcher.dispatch();
+		}
+		verify(outbox, org.mockito.Mockito.times(10)).delivered(delivery);
+	}
 
 	@Test
 	void signsWebhookRetriesFailuresAndSendsSmtpNotification() throws Exception {

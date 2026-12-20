@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -65,8 +66,8 @@ public class NotificationDispatcher implements AutoCloseable {
 		this.secret = secret.getBytes(StandardCharsets.UTF_8);
 		if (this.webhook != null && (this.webhook.getHost() == null || this.webhook.getUserInfo() != null
 				|| this.webhook.getFragment() != null
-				|| !(this.webhook.getScheme().equals("https")
-						|| (this.webhook.getScheme().equals("http") && this.webhook.getHost().equals("127.0.0.1")))
+				|| !("https".equals(this.webhook.getScheme())
+						|| ("http".equals(this.webhook.getScheme()) && this.webhook.getHost().equals("127.0.0.1")))
 				|| this.secret.length < 32)) {
 			throw new IllegalArgumentException("Configure an HTTPS webhook and a high-entropy signing secret");
 		}
@@ -137,7 +138,7 @@ public class NotificationDispatcher implements AutoCloseable {
 			.POST(HttpRequest.BodyPublishers.ofString(payload))
 			.build();
 		int status = this.http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
-		if (status < 200 || status >= 300) {
+		if (!HttpStatusCode.valueOf(status).is2xxSuccessful()) {
 			throw new IOException("Webhook delivery failed");
 		}
 	}

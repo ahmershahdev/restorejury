@@ -1,6 +1,7 @@
 package dev.ahmershah.restorejury.api;
 
 import java.util.Arrays;
+import java.util.function.IntConsumer;
 
 import dev.ahmershah.restorejury.api.evidence.EvidenceVerifier;
 import org.springframework.boot.SpringApplication;
@@ -14,10 +15,14 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class ApiApplication {
 
 	public static void main(String[] args) {
+		launch(args, System::exit);
+	}
+
+	static void launch(String[] args, IntConsumer exit) {
 		if (args.length > 0 && "verify".equals(args[0])) {
 			int code = verify(Arrays.copyOfRange(args, 1, args.length));
 			if (code != 0) {
-				System.exit(code);
+				exit.accept(code);
 			}
 			return;
 		}

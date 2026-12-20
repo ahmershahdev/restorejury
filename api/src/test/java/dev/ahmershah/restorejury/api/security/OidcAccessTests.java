@@ -79,6 +79,13 @@ class OidcAccessTests {
 		assertEquals("fixture-subject", session.name());
 		assertNull(session.role());
 		assertEquals("fixture-csrf", session.csrfToken());
+		var now = Instant.now();
+		var named = new DefaultOidcUser(authorities, new OidcIdToken("fixture", now, now.plusSeconds(60),
+				Map.of("iss", ISSUER, "sub", "fixture-subject", "preferred_username", "fixture-name")));
+		assertEquals("fixture-name",
+				controller.session(UsernamePasswordAuthenticationToken.authenticated(named, "", authorities), csrf)
+					.getBody()
+					.name());
 	}
 
 	@Test
