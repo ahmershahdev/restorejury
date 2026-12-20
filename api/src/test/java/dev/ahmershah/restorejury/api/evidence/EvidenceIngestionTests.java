@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import dev.ahmershah.restorejury.api.security.SecurityConfiguration;
 import dev.ahmershah.restorejury.api.metrics.EvidenceMetrics;
+import dev.ahmershah.restorejury.core.CheckResult;
 import dev.ahmershah.restorejury.core.Phase;
 import dev.ahmershah.restorejury.core.RunEvidence;
 import org.junit.jupiter.api.Test;
@@ -157,6 +158,53 @@ class EvidenceIngestionTests {
 		for (String path : List.of("/api/v1/trials:", "/api/v1/runs:", "/api/v1/verdicts:", "/internal/v1/evidence:")) {
 			assertTrue(response.body().contains(path));
 		}
+	}
+
+	@Test
+	void reportsDatabaseEvidenceForInclusiveUtcDatesAndEscapesHtml() throws Exception {
+		String uid = UUID.randomUUID().toString();
+		var trial = new RunEvidence.Trial(uid, "default", "accounts", 1, "PostgreSQL", "18", null, "UTC", 300);
+		for (String finished : List.of("2026-12-19T23:59:59Z", "2026-12-20T00:00:00Z", "2026-12-20T23:59:59Z",
+				"2026-12-21T00:00:00Z")) {
+			this.repository.save(new RunEvidence(UUID.randomUUID(), trial, "report", Phase.Passed,
+					"<script>alert(1)</script>", null, finished, List.of(), Map.of("Restoring", 300L), null));
+		}
+		String path = "/api/v1/reports/" + uid + "?from=2026-12-20&to=2026-12-20";
+		assertEquals(401, get(path, null).statusCode());
+		var response = get(path, READ_TOKEN);
+		assertEquals(200, response.statusCode());
+		assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+		var report = this.json.readTree(response.body());
+		assertEquals(2, report.get("entries").size());
+		assertEquals(2L, report.get("passed").asLong());
+		assertTrue(report.get("chain").get("valid").asBoolean());
+		assertEquals(64, report.get("entries").get(0).get("evidenceHash").asString().length());
+		var html = get(path + "&format=html", READ_TOKEN);
+		assertEquals(200, html.statusCode());
+		assertTrue(html.body().contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+		assertTrue(!html.body().contains("<script>"));
+		String csp = html.headers().firstValue("Content-Security-Policy").orElseThrow();
+		String nonce = csp.split("'nonce-")[1].split("'")[0];
+		assertTrue(html.body().contains("nonce=\"" + nonce + "\""));
+		assertNotEquals(csp,
+				get(path + "&format=html", READ_TOKEN).headers().firstValue("Content-Security-Policy").orElseThrow());
+		assertEquals(400, get(path + "&format=xml", READ_TOKEN).statusCode());
+		assertEquals(400, get(path.replace("from=2026-12-20", "from=2026-12-21"), READ_TOKEN).statusCode());
+		assertEquals(404, get(path.replace(uid, UUID.randomUUID().toString()), READ_TOKEN).statusCode());
+		var empty = this.json.readTree(get(path.replace("2026-12-20", "2026-12-22"), READ_TOKEN).body());
+		assertEquals(0, empty.get("entries").size());
+	}
+
+	@Test
+	void rejectsReportsOverTheEvidenceSizeLimit() throws Exception {
+		String uid = UUID.randomUUID().toString();
+		var trial = new RunEvidence.Trial(uid, "default", "large", 1, "PostgreSQL", "18", null, "UTC", 300);
+		var check = new CheckResult("large", Phase.Passed, "x".repeat(480_000), 10);
+		for (int i = 0; i < 18; i++) {
+			this.repository.save(new RunEvidence(UUID.randomUUID(), trial, "report", Phase.Passed, "Fixture", null,
+					"2026-12-20T00:00:00Z", List.of(check), Map.of(), null));
+		}
+		assertEquals(413, get("/api/v1/reports/" + uid + "?from=2026-12-20&to=2026-12-20", READ_TOKEN).statusCode());
 	}
 
 	@Test
