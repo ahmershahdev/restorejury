@@ -12,7 +12,7 @@ status.
 - [x] `RestoreTrial` and `TrialRun` resources with schema validation
 - [x] Fetch a dump from S3-compatible storage and verify its checksum
 - [x] Restore into a throwaway namespace with a default-deny NetworkPolicy
-- [ ] Run SQL checks and write the verdict and reason to the status
+- [x] Run SQL checks and write the verdict and reason to the status
 - [ ] Clean up after success, failure and an operator restart, with a test for each
 
 ## M2 MySQL, schedules and measurements

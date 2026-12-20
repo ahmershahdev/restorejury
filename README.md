@@ -27,6 +27,7 @@ policy, resource quotas and bounded backup storage.
 
 CI exercises the isolated PostgreSQL restore service with plain SQL and pg_dump archives on kind.
 SQL checks use a dedicated read-only database role with a five-second statement timeout.
+The run reconciler advances phases and records the verdict, reason and check results before cleanup.
 
 ### Local development
 

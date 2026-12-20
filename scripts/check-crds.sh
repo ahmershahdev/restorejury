@@ -19,5 +19,8 @@ reject_patch restoretrial example -p '{"spec":{"timeLimitSeconds":0}}'
 reject_patch restoretrial example -p '{"spec":{"checks":[]}}'
 reject_patch trialrun example-run -p '{"spec":{"trialGeneration":2}}'
 reject_patch trialrun example-run --subresource=status -p '{"status":{"phase":"Unknown"}}'
+reject_patch trialrun example-run --subresource=status -p '{"status":{"verdict":"Checking"}}'
+kubectl patch trialrun example-run --subresource=status --type=merge -p '{"status":{"phase":"Cleaning","verdict":"Failed","checks":[{"name":"fixture","phase":"Failed","reason":"Mismatch","durationMillis":1}]}}'
+test "$(kubectl get trialrun example-run -o jsonpath='{.status.verdict}')" = Failed
 kubectl patch trialrun example-run --subresource=status --type=merge -p '{"status":{"phase":"Failed"}}'
 test "$(kubectl get trialrun example-run -o jsonpath='{.status.phase}')" = Failed
