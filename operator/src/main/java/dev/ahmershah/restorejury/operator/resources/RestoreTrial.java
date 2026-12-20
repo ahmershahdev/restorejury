@@ -10,7 +10,13 @@ import io.fabric8.kubernetes.model.annotation.Version;
 @Version("v1alpha1")
 public class RestoreTrial extends CustomResource<TrialSpec, RestoreTrial.Status> implements Namespaced {
 
-	public record Status(String lastRunName, Phase lastPhase, Long observedGeneration) {
+	public record Status(String lastRunName, Phase lastPhase, Long observedGeneration, String nextScheduledAt,
+			String scheduleError) {
+
+		public Status(String lastRunName, Phase lastPhase, Long observedGeneration) {
+			this(lastRunName, lastPhase, observedGeneration, null, null);
+		}
+
 	}
 
 }

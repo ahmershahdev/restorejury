@@ -3,11 +3,17 @@ package dev.ahmershah.restorejury.operator.resources;
 import java.util.List;
 
 public record TrialSpec(BackupSource source, Engine engine, String engineVersion, String schedule,
-		List<SqlCheck> checks, int timeLimitSeconds) {
+		List<SqlCheck> checks, int timeLimitSeconds, String timeZone, ConcurrencyPolicy concurrencyPolicy) {
 
 	public enum Engine {
 
 		PostgreSQL, MySQL
+
+	}
+
+	public enum ConcurrencyPolicy {
+
+		Forbid, Allow
 
 	}
 
@@ -20,6 +26,13 @@ public record TrialSpec(BackupSource source, Engine engine, String engineVersion
 
 	public TrialSpec {
 		checks = checks == null ? List.of() : List.copyOf(checks);
+		timeZone = timeZone == null ? "UTC" : timeZone;
+		concurrencyPolicy = concurrencyPolicy == null ? ConcurrencyPolicy.Forbid : concurrencyPolicy;
+	}
+
+	public TrialSpec(BackupSource source, Engine engine, String engineVersion, String schedule, List<SqlCheck> checks,
+			int timeLimitSeconds) {
+		this(source, engine, engineVersion, schedule, checks, timeLimitSeconds, null, null);
 	}
 
 }
