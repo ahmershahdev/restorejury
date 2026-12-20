@@ -53,5 +53,5 @@ Target: 2027-03-14. Someone else can install it from Artifact Hub.
 - [x] OLM bundle that passes the operator scorecard
 - [x] Signed multi-arch images with an SBOM
 - [x] kind demo with one good and one broken backup
-- [ ] Install, operate and troubleshoot guides with screenshots
+- [x] Install, operate and troubleshoot guides with screenshots
 - [ ] Artifact Hub listings and the v1.0.0 release

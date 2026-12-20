@@ -110,8 +110,8 @@ The OLM bundle in `bundle/generated` describes an operator installed in its own 
 workspace admission policy from the chart before granting the bundle's permissions, using
 `helm template restorejury charts/restorejury --namespace <namespace> --set api.enabled=false --show-only templates/workspace-policy.yaml`
 and apply that manifest to the cluster. Grant its `restorejury-operator` service account read access to the named
-backup and encryption Secrets with a namespaced Role and RoleBinding. For evidence and dashboard access,
-install the Helm chart with the API enabled.
+backup and encryption Secrets with a namespaced Role and RoleBinding. Use the full Helm installation for
+bundled evidence and dashboard access.
 
 The image publishing workflow builds Linux AMD64 and ARM64 images, verifies that both architectures have an
 SPDX SBOM, then signs and verifies the image index digest with Sigstore and the GitHub Actions workload identity.
@@ -120,6 +120,9 @@ Images are available from GitHub Container Registry as `ghcr.io/ahmershahdev/res
 `ghcr.io/ahmershahdev/restorejury-api`. The chart pins the verified image digests.
 
 Run [the kind demo](docs/demo.md) to see a good and a broken backup restore, evidence publication and dashboard.
+
+See the [installation](docs/install.md), [operations](docs/operate.md) and [troubleshooting](docs/troubleshoot.md)
+guides for deployment and day-to-day use.
 
 Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
 `web/`, then run `./mvnw clean verify` (Windows: `mvnw.cmd clean verify`) from the repository root. The API's
