@@ -20,12 +20,13 @@ cleanup() {
   fi
   docker rm -f "$stack-api" "$stack-idp" "$stack-db" >/dev/null 2>&1 || true
   docker network rm "$stack" >/dev/null 2>&1 || true
+  docker image rm "$test_image" >/dev/null 2>&1 || true
   rm -f -- "$fixture/restorejury-realm.json"
   rmdir -- "$fixture"
 }
 trap cleanup EXIT
 
-python3 - "$fixture/restorejury-realm.json" <<'PY'
+"${PYTHON:-python3}" - "$fixture/restorejury-realm.json" <<'PY'
 import json
 import os
 import sys
@@ -60,8 +61,13 @@ docker build -f web/Dockerfile.e2e -t "$test_image" web
 docker network create "$stack"
 docker run -d --name "$stack-db" --network "$stack" --network-alias db \
   -e "POSTGRES_PASSWORD=$db_password" postgres:18-bookworm
+realm_file="$fixture/restorejury-realm.json"
+if command -v cygpath >/dev/null; then
+  realm_file=$(cygpath -m "$realm_file")
+  export MSYS_NO_PATHCONV=1
+fi
 docker run -d --name "$stack-idp" --network "$stack" --network-alias idp --memory 1536m \
-  --mount "type=bind,src=$fixture/restorejury-realm.json,dst=/opt/keycloak/data/import/restorejury-realm.json,readonly" \
+  --mount "type=bind,src=$realm_file,dst=/opt/keycloak/data/import/restorejury-realm.json,readonly" \
   quay.io/keycloak/keycloak:26.8.3 start-dev --import-realm --hostname=http://idp:8080
 
 wait_for() {

@@ -66,7 +66,10 @@ async function smoke() {
     const injection = await reader.get(`/api/v1/runs?trialUid=${encodeURIComponent("' OR 1=1 --")}`)
     expect((await injection.json()).items).toEqual([])
     expect((await reader.get('/api/v1/openapi.yaml')).ok()).toBeTruthy()
-    expect(await (await reader.get('/actuator/prometheus')).text()).toContain('restorejury_trial_last_verdict')
+    expect((await reader.get('/api/v1/verdicts?verdict=Failed&limit=1')).ok()).toBeTruthy()
+    expect((await reader.get('/api/v1/runs/00000000-0000-0000-0000-000000000000')).status()).toBe(404)
+    await expect.poll(async () => await (await reader.get('/actuator/prometheus')).text(),
+      { timeout: 40_000, intervals: [1000, 3000] }).toContain('restorejury_trial_last_verdict')
     console.log(`Smoke: ${total} records, duplicate and conflict checks, pagination, security and metrics`)
   } finally {
     await Promise.all([publicClient.dispose(), writer.dispose(), reader.dispose()])
