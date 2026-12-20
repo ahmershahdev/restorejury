@@ -87,6 +87,17 @@ async function signIn(page: Page, index: number) {
   await expect(page.getByText(`user-${index} · ${index < 3 ? 'viewer' : 'operator'}`)).toBeVisible()
 }
 
+async function downloadReport(page: Page, format: 'json' | 'html') {
+  await page.getByLabel('Format', { exact: true }).selectOption(format)
+  const download = page.waitForEvent('download', { timeout: 15_000 }).catch(() => null)
+  const response = page.waitForResponse(result => result.url().includes('/api/v1/reports/'), { timeout: 15_000 })
+  await page.getByRole('button', { name: 'Download report' }).click()
+  expect((await response).status(), `report response for ${format}`).toBe(200)
+  const saved = await download
+  expect(saved, `browser did not download the ${format} evidence report`).not.toBeNull()
+  return readFile((await saved!.path())!, 'utf8')
+}
+
 async function workflow(page: Page, index: number) {
   await page.getByRole('searchbox').fill(account(index))
   await expect(page.getByRole('link', { name: account(index) })).toBeVisible()
@@ -99,18 +110,11 @@ async function workflow(page: Page, index: number) {
   await expect(page.getByRole('heading', { name: 'Activity log' })).toBeVisible()
   await expect(page.getByText('Account count')).toBeVisible()
   await expect(page.getByText('20ms')).toBeVisible()
-  await page.getByLabel('Format', { exact: true }).selectOption('json')
-  let pending = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download report' }).click()
-  const json = await pending
-  const report = JSON.parse(await readFile((await json.path())!, 'utf8'))
+  const report = JSON.parse(await downloadReport(page, 'json'))
   expect(report.trial.uid).toBe(account(index))
   expect(report.entries[0].evidence.id).toBe(records[index].id)
   expect(report.chain.valid).toBe(true)
-  await page.getByLabel('Format', { exact: true }).selectOption('html')
-  pending = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download report' }).click()
-  expect(await readFile((await (await pending).path())!, 'utf8')).toContain(account(index))
+  expect(await downloadReport(page, 'html')).toContain(account(index))
   await page.getByRole('link', { name: 'Overview' }).click()
   await expect(page.getByRole('heading', { name: 'Recovery overview.' })).toBeVisible()
   const session = await (await page.request.get(base + '/session')).json()
@@ -134,7 +138,12 @@ test('five isolated OIDC users complete workflows and sustain concurrent traffic
   try {
     const pages = await Promise.all(contexts.map(context => context.newPage()))
     const errors: string[] = []
-    pages.forEach((page, index) => page.on('pageerror', error => errors.push(`user-${index}: ${error.message}`)))
+    pages.forEach((page, index) => {
+      page.on('pageerror', error => errors.push(`user-${index}: ${error.message}`))
+      page.on('console', message => {
+        if (message.type() === 'error') console.log(`user-${index} browser: ${message.text()}`)
+      })
+    })
     await Promise.all(pages.map(async (page, index) => {
       await delay(index * 900)
       await signIn(page, index)
