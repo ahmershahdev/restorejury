@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.concurrent.atomic.AtomicReference;
@@ -23,7 +24,9 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mockStatic;
 
 class S3BackupFetcherTests {
 
@@ -105,6 +108,20 @@ class S3BackupFetcherTests {
 		assertFalse(Files.exists(destination));
 		try (var files = Files.list(this.directory)) {
 			assertEquals(0, files.count());
+		}
+	}
+
+	@Test
+	void constructsDefaultEndpointWithoutContactingStorageAndReportsUnavailableDigest() {
+		var source = new BackupSource("backups", "backup.dump", "a".repeat(64), "us-east-1", null, "fixture");
+		try (var fetcher = new S3BackupFetcher(source,
+				StaticCredentialsProvider.create(AwsBasicCredentials.create("fixture-access", "fixture-secret")),
+				Duration.ofSeconds(1))) {
+			assertNull(this.request.get());
+		}
+		try (var digest = mockStatic(MessageDigest.class)) {
+			digest.when(() -> MessageDigest.getInstance("SHA-256")).thenThrow(new NoSuchAlgorithmException("fixture"));
+			assertThrows(IllegalStateException.class, S3BackupFetcher::sha256);
 		}
 	}
 
