@@ -130,6 +130,11 @@ async function workflow(page: Page, index: number) {
   } else {
     await page.getByRole('button', { name: 'Verify integrity' }).click()
     await expect(page.getByText('Chain valid')).toBeVisible()
+    for (const status of [200, 200, 429]) {
+      expect((await page.request.post(base + '/api/v1/integrity/verify', {
+        headers: { [session.csrfHeader]: session.csrfToken },
+      })).status()).toBe(status)
+    }
   }
   console.log(`user-${index}: dashboard, filters, refresh, run details, JSON/HTML reports and role checks passed`)
 }

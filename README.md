@@ -83,10 +83,11 @@ dashboard, using a CSRF-protected request to `/api/v1/integrity/verify`.
 The `/session` endpoint supplies the role and CSRF token for an authenticated browser session. Machine clients
 continue to use their separate bearer credentials. Session cookies are Secure, HttpOnly and SameSite=Lax by default.
 
-Each API instance applies IP-based token-bucket limits before authentication. Configure requests per minute with
+Each API instance applies token-bucket limits before authentication. Configure requests per minute with
 `RESTOREJURY_RATE_READ` (600), `RESTOREJURY_RATE_INGEST` (300), `RESTOREJURY_RATE_AUTH` (120) and
 `RESTOREJURY_RATE_INTEGRITY` (6). Bursts are bounded independently and throttled requests return HTTP 429 with
-`Retry-After`. Limits use the direct connection peer address. For a reverse proxy, size the instance limits for its
+`Retry-After`. Integrity verification uses the authenticated OIDC subject when a session exists. Other limits use the
+direct connection peer address. For a reverse proxy, size the instance limits for its
 traffic and enforce per-client limits at the trusted ingress.
 
 Changed verdicts for the latest completed database trial can be recorded in a transactional notification queue.
