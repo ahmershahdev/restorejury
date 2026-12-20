@@ -50,7 +50,7 @@ Target: 2027-02-28. See at a glance which databases are recoverable.
 Target: 2027-03-14. Someone else can install it from Artifact Hub.
 
 - [x] Helm chart with a values schema and least-privilege RBAC
-- [ ] OLM bundle that passes the operator scorecard
+- [x] OLM bundle that passes the operator scorecard
 - [ ] Signed multi-arch images with an SBOM
 - [ ] kind demo with one good and one broken backup
 - [ ] Install, operate and troubleshoot guides with screenshots
