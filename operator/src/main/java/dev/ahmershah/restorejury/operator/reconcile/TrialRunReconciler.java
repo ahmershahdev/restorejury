@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 
 import dev.ahmershah.restorejury.core.CheckResult;
 import dev.ahmershah.restorejury.core.Phase;
@@ -27,11 +28,15 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(TrialRunReconciler.class);
 
-	private final TrialExecution execution;
+	private final Function<TrialRun, TrialExecution> execution;
 
 	private final Clock clock;
 
 	public TrialRunReconciler(TrialExecution execution, Clock clock) {
+		this(run -> execution, clock);
+	}
+
+	public TrialRunReconciler(Function<TrialRun, TrialExecution> execution, Clock clock) {
 		this.execution = execution;
 		this.clock = clock;
 	}
@@ -51,19 +56,20 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 		}
 		Instant started = current.startedAt() == null ? this.clock.instant() : Instant.parse(current.startedAt());
 		try {
+			TrialExecution selected = this.execution.apply(run);
 			return switch (phase) {
 				case Pending -> transition(run, Phase.Fetching, "Fetching backup", started, null, List.of());
 				case Fetching -> {
-					this.execution.prepare(run, remaining(run, started));
-					this.execution.fetch(run, remaining(run, started));
+					selected.prepare(run, remaining(run, started));
+					selected.fetch(run, remaining(run, started));
 					yield transition(run, Phase.Restoring, "Restoring backup", started, null, List.of());
 				}
 				case Restoring -> {
-					this.execution.restore(run, remaining(run, started));
+					selected.restore(run, remaining(run, started));
 					yield transition(run, Phase.Checking, "Checking restored data", started, null, List.of());
 				}
 				case Checking -> {
-					List<CheckResult> checks = this.execution.check(run, remaining(run, started));
+					List<CheckResult> checks = selected.check(run, remaining(run, started));
 					remaining(run, started);
 					Verdict verdict = Verdict.fromChecks(checks);
 					yield transition(run, Phase.Cleaning, verdict.reason(), started, verdict.phase(), checks);
@@ -101,7 +107,7 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 
 	private boolean cleanupComplete(TrialRun run) {
 		try {
-			return this.execution.cleanup(run);
+			return this.execution.apply(run).cleanup(run);
 		}
 		catch (IOException | RuntimeException ex) {
 			LOGGER.warn("Cleanup for run {} will retry ({})", run.getMetadata().getUid(),

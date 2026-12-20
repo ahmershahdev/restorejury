@@ -4,6 +4,7 @@ import java.time.Clock;
 
 import dev.ahmershah.restorejury.operator.reconcile.RestoreTrialReconciler;
 import dev.ahmershah.restorejury.operator.reconcile.TrialRunReconciler;
+import dev.ahmershah.restorejury.operator.workspace.MysqlRestore;
 import dev.ahmershah.restorejury.operator.workspace.PostgresRestore;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
@@ -35,8 +36,12 @@ public class OperatorApplication {
 						.withLeaseNamespace(namespace)
 						.build()));
 		operator.register(new RestoreTrialReconciler(client), config -> config.settingNamespaces(namespace));
-		operator.register(new TrialRunReconciler(new PostgresRestore(client), Clock.systemUTC()),
-				config -> config.settingNamespaces(namespace));
+		var postgres = new PostgresRestore(client);
+		var mysql = new MysqlRestore(client);
+		operator.register(new TrialRunReconciler(run -> switch (run.getSpec().trial().engine()) {
+			case PostgreSQL -> postgres;
+			case MySQL -> mysql;
+		}, Clock.systemUTC()), config -> config.settingNamespaces(namespace));
 		return operator;
 	}
 

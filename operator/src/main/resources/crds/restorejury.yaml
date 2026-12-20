@@ -31,6 +31,9 @@ items:
                 spec: &trialSpec
                   type: object
                   required: [source, engine, engineVersion, checks, timeLimitSeconds]
+                  x-kubernetes-validations:
+                    - rule: "self.engine == 'PostgreSQL' ? !self.engineVersion.contains('.') : self.engineVersion.contains('.')"
+                      message: PostgreSQL uses a major version and MySQL uses a major.minor version
                   properties:
                     source:
                       type: object
@@ -62,10 +65,11 @@ items:
                           pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
                     engine:
                       type: string
-                      enum: [PostgreSQL]
+                      enum: [PostgreSQL, MySQL]
                     engineVersion:
                       type: string
-                      pattern: '^[1-9][0-9]?$'
+                      maxLength: 5
+                      pattern: '^[1-9][0-9]?(\.[0-9]{1,2})?$'
                     schedule:
                       type: string
                       minLength: 1

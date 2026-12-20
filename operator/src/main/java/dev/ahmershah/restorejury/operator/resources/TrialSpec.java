@@ -7,7 +7,7 @@ public record TrialSpec(BackupSource source, Engine engine, String engineVersion
 
 	public enum Engine {
 
-		PostgreSQL
+		PostgreSQL, MySQL
 
 	}
 

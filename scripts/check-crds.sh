@@ -15,6 +15,7 @@ reject_patch() {
 
 reject_patch restoretrial example -p '{"spec":{"source":{"sha256":"invalid"}}}'
 reject_patch restoretrial example -p '{"spec":{"engine":"MySQL"}}'
+kubectl patch restoretrial example --dry-run=server --type=merge -p '{"spec":{"engine":"MySQL","engineVersion":"8.4"}}'
 reject_patch restoretrial example -p '{"spec":{"timeLimitSeconds":0}}'
 reject_patch restoretrial example -p '{"spec":{"checks":[]}}'
 reject_patch trialrun example-run -p '{"spec":{"trialGeneration":2}}'
