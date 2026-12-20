@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
 
@@ -20,6 +21,7 @@ import com.google.crypto.tink.streamingaead.PredefinedStreamingAeadParameters;
 import com.google.crypto.tink.streamingaead.StreamingAeadConfig2026;
 import com.sun.net.httpserver.HttpServer;
 import dev.ahmershah.restorejury.core.Phase;
+import dev.ahmershah.restorejury.core.RunEvidence;
 import dev.ahmershah.restorejury.operator.reconcile.RestoreTrialReconciler;
 import dev.ahmershah.restorejury.operator.resources.RestoreTrial;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
@@ -29,6 +31,7 @@ import io.fabric8.kubernetes.api.model.NamespaceBuilder;
 import io.fabric8.kubernetes.api.model.SecretBuilder;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
+import io.fabric8.kubernetes.client.utils.KubernetesSerialization;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -37,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfEnvironmentVariable(named = "RESTOREJURY_KIND_TEST", matches = "true")
 class KindOperatorTests {
@@ -58,6 +62,19 @@ class KindOperatorTests {
 		String encodedChecksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(encoded));
 		String truncatedChecksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(truncated));
 		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		var recorded = new ConcurrentHashMap<UUID, RunEvidence>();
+		String token = UUID.randomUUID().toString();
+		server.createContext("/internal/v1/evidence", exchange -> {
+			if (!("Bearer " + token).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+				exchange.sendResponseHeaders(401, -1);
+			}
+			else {
+				var evidence = new KubernetesSerialization().unmarshal(exchange.getRequestBody(), RunEvidence.class);
+				var previous = recorded.putIfAbsent(evidence.id(), evidence);
+				exchange.sendResponseHeaders(previous == null ? 201 : previous.equals(evidence) ? 204 : 409, -1);
+			}
+			exchange.close();
+		});
 		server.createContext("/", exchange -> {
 			byte[] body = switch (exchange.getRequestURI().getPath()) {
 				case "/backups/encoded.dump" -> encoded;
@@ -91,7 +108,9 @@ class KindOperatorTests {
 				rejectSpoofedRun(client, namespace, spec(endpoint, checksum));
 				TrialRun interrupted = interruptedRun(client, namespace, spec(endpoint, checksum));
 				try (var context = new SpringApplicationBuilder(OperatorApplication.class)
-					.properties("restorejury.namespace=" + namespace, "spring.main.banner-mode=off")
+					.properties("restorejury.namespace=" + namespace, "spring.main.banner-mode=off",
+							"restorejury.evidence.endpoint=" + endpoint + "/internal/v1/evidence",
+							"restorejury.evidence.token=" + token)
 					.run()) {
 					assertNotNull(context);
 					TrialRun resumed = client.resources(TrialRun.class)
@@ -123,6 +142,7 @@ class KindOperatorTests {
 					RestoreTrial wrongVersion = createTrial(client, namespace, "wrong-version",
 							new TrialSpec(plain.source(), TrialSpec.Engine.PostgreSQL, "99", null, plain.checks(), 25));
 					assertVerdict(client, wrongVersion, Phase.Error);
+					assertEquals(7, recorded.size());
 				}
 			}
 			finally {
@@ -207,6 +227,7 @@ class KindOperatorTests {
 			.withName(completed.getStatus().lastRunName())
 			.require();
 		assertEquals(expected, run.getStatus().verdict());
+		assertTrue(run.getStatus().evidencePublished());
 		assertNotNull(run.getStatus().finishedAt());
 		assertNotNull(run.getStatus().phaseDurationsMillis().get("Fetching"));
 		assertNotNull(run.getStatus().phaseDurationsMillis().get("Cleaning"));

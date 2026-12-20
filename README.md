@@ -47,6 +47,9 @@ The API module includes a PostgreSQL evidence schema managed by Flyway and an im
 Its internal ingestion endpoint accepts authenticated evidence at `POST /internal/v1/evidence`. Configure the API with
 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` and a high-entropy
 `RESTOREJURY_INGEST_TOKEN` of at least 32 characters.
+Configure the operator with `RESTOREJURY_EVIDENCE_ENDPOINT` (the full ingestion URL) and `RESTOREJURY_EVIDENCE_TOKEN`
+matching the API token. It persists the completed snapshot before sending and retries publication until acknowledged,
+then marks the run terminal. Completed runs can be backfilled when the evidence store is enabled.
 
 ### Local development
 

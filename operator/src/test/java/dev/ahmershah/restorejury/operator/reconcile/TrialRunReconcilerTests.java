@@ -8,10 +8,13 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import dev.ahmershah.restorejury.core.CheckResult;
 import dev.ahmershah.restorejury.core.Phase;
+import dev.ahmershah.restorejury.core.RunEvidence;
 import dev.ahmershah.restorejury.operator.backup.BackupIntegrityException;
+import dev.ahmershah.restorejury.operator.evidence.EvidencePublisher;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import dev.ahmershah.restorejury.operator.resources.TrialSpec;
 import org.junit.jupiter.api.Test;
@@ -115,9 +118,67 @@ class TrialRunReconcilerTests {
 		assertTrue(this.reconciler.cleanup(run, null).isRemoveFinalizer());
 	}
 
+	@Test
+	void persistsIdenticalEvidenceAcrossPublicationRetry() {
+		TrialRun run = run();
+		run.setStatus(new TrialRun.Status(Phase.Cleaning, "All checks passed", CLOCK.instant().toString(), null,
+				Phase.Passed, this.execution.checks));
+		List<RunEvidence> attempts = new ArrayList<>();
+		EvidencePublisher publisher = evidence -> {
+			attempts.add(evidence);
+			if (attempts.size() == 1) {
+				throw new IOException("Response lost");
+			}
+		};
+		var reconciler = new TrialRunReconciler(ignored -> this.execution, CLOCK, publisher);
+		assertTrue(reconciler.reconcile(run, null).isPatchStatus());
+		assertEquals(Phase.Cleaning, run.getStatus().phase());
+		assertEquals(CLOCK.instant().toString(), run.getStatus().finishedAt());
+		assertTrue(reconciler.reconcile(run, null).isNoUpdate());
+		assertFalse(run.getStatus().evidencePublished());
+		var restarted = new TrialRunReconciler(ignored -> this.execution, Clock.offset(CLOCK, Duration.ofSeconds(20)),
+				publisher);
+		assertTrue(restarted.reconcile(run, null).isPatchStatus());
+		assertEquals(Phase.Passed, run.getStatus().phase());
+		assertTrue(run.getStatus().evidencePublished());
+		assertEquals(attempts.getFirst(), attempts.getLast());
+		assertEquals(List.of("cleanup"), this.execution.actions);
+	}
+
+	@Test
+	void publishesPreexistingTerminalRunWhenStoreIsEnabled() {
+		TrialRun run = run();
+		run.setStatus(
+				new TrialRun.Status(Phase.Error, "fixture", CLOCK.instant().toString(), CLOCK.instant().toString()));
+		List<RunEvidence> published = new ArrayList<>();
+		var reconciler = new TrialRunReconciler(ignored -> this.execution, CLOCK, published::add);
+		assertTrue(reconciler.reconcile(run, null).isPatchStatus());
+		assertTrue(run.getStatus().evidencePublished());
+		assertTrue(reconciler.reconcile(run, null).isNoUpdate());
+		assertEquals(1, published.size());
+	}
+
+	@Test
+	void retainsFinalizerUntilCompletedEvidenceIsAcknowledged() {
+		TrialRun run = run();
+		run.setStatus(new TrialRun.Status(Phase.Cleaning, "fixture", CLOCK.instant().toString(),
+				CLOCK.instant().toString(), Phase.Passed, this.execution.checks));
+		var unavailable = new TrialRunReconciler(ignored -> this.execution, CLOCK, evidence -> {
+			throw new IOException("Store unavailable");
+		});
+		assertFalse(unavailable.cleanup(run, null).isRemoveFinalizer());
+		List<RunEvidence> published = new ArrayList<>();
+		var recovered = new TrialRunReconciler(ignored -> this.execution, CLOCK, published::add);
+		assertTrue(recovered.cleanup(run, null).isRemoveFinalizer());
+		assertEquals(1, published.size());
+	}
+
 	private TrialRun run() {
 		var trial = new TrialSpec(null, TrialSpec.Engine.PostgreSQL, "18", null, List.of(), 300);
 		TrialRun run = new TrialRun();
+		run.getMetadata().setUid(UUID.randomUUID().toString());
+		run.getMetadata().setName("fixture-run");
+		run.getMetadata().setNamespace("default");
 		run.setSpec(new TrialRun.Spec("fixture", "uid", 1, trial));
 		return run;
 	}
