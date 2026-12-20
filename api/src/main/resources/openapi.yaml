@@ -1,0 +1,246 @@
+openapi: 3.1.2
+info:
+  title: RestoreJury evidence API
+  version: 0.1.0
+  description: Recorded database recovery verdicts, timings, and read-only check results.
+servers:
+  - url: /
+security:
+  - readBearer: []
+paths:
+  /api/v1/trials:
+    get:
+      operationId: listTrials
+      summary: List recorded databases and their latest completed trials
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Trial summaries ordered by namespace, name, and UID
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrialPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/trials/{uid}:
+    get:
+      operationId: getTrial
+      summary: Get the latest recorded verdict for a database
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Latest trial summary
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrialSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/runs:
+    get:
+      operationId: listRuns
+      summary: List completed restore runs, newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/TrialFilter'
+        - $ref: '#/components/parameters/VerdictFilter'
+      responses:
+        '200':
+          description: Immutable stored runs
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RunPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/runs/{id}:
+    get:
+      operationId: getRun
+      summary: Get the full evidence for a completed run
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Run evidence
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RunEvidence'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/verdicts:
+    get:
+      operationId: listVerdicts
+      summary: List recovery verdicts, newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/TrialFilter'
+        - $ref: '#/components/parameters/VerdictFilter'
+      responses:
+        '200':
+          description: Verdict summaries
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerdictPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/openapi.yaml:
+    get:
+      operationId: getSpecification
+      summary: Get this OpenAPI description
+      responses:
+        '200':
+          description: OpenAPI YAML
+          content:
+            application/yaml:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /internal/v1/evidence:
+    post:
+      operationId: publishEvidence
+      summary: Publish a completed run from the operator
+      security:
+        - ingestionBearer: []
+      description: Accepts an immutable evidence snapshot of at most 512 KiB. Identical retries are idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RunEvidence'}
+      responses:
+        '201': {description: Evidence created}
+        '204': {description: Identical evidence already recorded}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {description: A different verdict already exists for this run ID}
+        '413': {description: Evidence body exceeds 512 KiB}
+        '415': {description: Expected application/json}
+components:
+  securitySchemes:
+    readBearer:
+      type: http
+      scheme: bearer
+      description: Configured evidence read token.
+    ingestionBearer:
+      type: http
+      scheme: bearer
+      description: Configured operator ingestion token.
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 30}
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque nextCursor from the preceding page with the same filters.
+      schema: {type: string, maxLength: 1024}
+    TrialFilter:
+      name: trialUid
+      in: query
+      schema: {type: string, maxLength: 128}
+    VerdictFilter:
+      name: verdict
+      in: query
+      schema: {$ref: '#/components/schemas/Verdict'}
+  responses:
+    BadRequest: {description: 'Invalid request, filter, or cursor'}
+    Unauthorized: {description: Missing or invalid bearer token}
+    NotFound: {description: No matching recorded evidence}
+  schemas:
+    Verdict:
+      type: string
+      enum: [Passed, Failed, Error]
+    Trial:
+      type: object
+      required: [uid, namespace, name, generation, engine, engineVersion, timeZone, timeLimitSeconds]
+      properties:
+        uid: {type: string, maxLength: 128}
+        namespace: {type: string, maxLength: 253}
+        name: {type: string, maxLength: 253}
+        generation: {type: integer, format: int64, minimum: 1}
+        engine: {type: string, enum: [PostgreSQL, MySQL]}
+        engineVersion: {type: string, maxLength: 5}
+        schedule: {type: [string, 'null'], maxLength: 128}
+        timeZone: {type: string, maxLength: 128}
+        timeLimitSeconds: {type: integer, minimum: 1, maximum: 86400}
+    DataAge:
+      type: object
+      required: [newestDataAt, seconds]
+      properties:
+        newestDataAt: {type: string, format: date-time}
+        seconds: {type: integer, format: int64, minimum: 0}
+    CheckResult:
+      type: object
+      required: [name, phase, reason, durationMillis]
+      properties:
+        name: {type: string}
+        phase: {$ref: '#/components/schemas/Verdict'}
+        reason: {type: string}
+        durationMillis: {type: integer, format: int64, minimum: 0}
+    RunEvidence:
+      type: object
+      required: [id, trial, runName, verdict, reason, finishedAt, checks, phaseDurationsMillis]
+      properties:
+        id: {type: string, format: uuid}
+        trial: {$ref: '#/components/schemas/Trial'}
+        runName: {type: string, maxLength: 253}
+        verdict: {$ref: '#/components/schemas/Verdict'}
+        reason: {type: string, maxLength: 2048}
+        startedAt: {type: [string, 'null'], format: date-time}
+        finishedAt: {type: string, format: date-time}
+        checks:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/CheckResult'}
+        phaseDurationsMillis:
+          type: object
+          additionalProperties: {type: integer, format: int64, minimum: 0}
+        dataAge:
+          anyOf: [{$ref: '#/components/schemas/DataAge'}, {type: 'null'}]
+    TrialSummary:
+      type: object
+      required: [trial, lastRunId, lastVerdict, lastFinishedAt]
+      properties:
+        trial: {$ref: '#/components/schemas/Trial'}
+        lastRunId: {type: string, format: uuid}
+        lastVerdict: {$ref: '#/components/schemas/Verdict'}
+        lastFinishedAt: {type: string, format: date-time}
+        dataAge:
+          anyOf: [{$ref: '#/components/schemas/DataAge'}, {type: 'null'}]
+        recoveryTimeMillis: {type: [integer, 'null'], format: int64, minimum: 0}
+    VerdictSummary:
+      type: object
+      required: [runId, trialUid, verdict, reason, finishedAt]
+      properties:
+        runId: {type: string, format: uuid}
+        trialUid: {type: string}
+        verdict: {$ref: '#/components/schemas/Verdict'}
+        reason: {type: string}
+        finishedAt: {type: string, format: date-time}
+    RunPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RunEvidence'}}
+        nextCursor: {type: [string, 'null']}
+    TrialPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/TrialSummary'}}
+        nextCursor: {type: [string, 'null']}
+    VerdictPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/VerdictSummary'}}
+        nextCursor: {type: [string, 'null']}
