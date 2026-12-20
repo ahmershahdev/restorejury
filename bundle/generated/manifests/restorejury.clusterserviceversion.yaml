@@ -1,7 +1,7 @@
 apiVersion: operators.coreos.com/v1alpha1
 kind: ClusterServiceVersion
 metadata:
-  name: restorejury.v0.1.0
+  name: restorejury.v1.0.0
   annotations:
     alm-examples: '[{"apiVersion": "restorejury.ahmershah.dev/v1alpha1", "kind": "RestoreTrial",
       "metadata": {"name": "example"}, "spec": {"source": {"bucket": "example-backups",
@@ -17,7 +17,7 @@ metadata:
       "1"}], "timeLimitSeconds": 300}}}]'
     capabilities: Basic Install
     categories: Database, Monitoring
-    containerImage: ghcr.io/ahmershahdev/restorejury-operator@sha256:0382f0119a36ccc105232d93d9495354fef69dd49a46c9f26c0bea9d3ac6aeaf
+    containerImage: ghcr.io/ahmershahdev/restorejury-operator:1.0.0
     description: Scheduled PostgreSQL and MySQL backup restore verification
     repository: https://github.com/ahmershahdev/restorejury
     support: RestoreJury
@@ -25,9 +25,9 @@ spec:
   displayName: RestoreJury
   description: Verify backups by restoring them into disposable Kubernetes namespaces.
     Run read-only checks and record recovery verdicts and measurements.
-  version: 0.1.0
+  version: 1.0.0
   minKubeVersion: 1.30.0
-  maturity: alpha
+  maturity: stable
   provider:
     name: RestoreJury
     url: https://restorejury.ahmershah.dev
@@ -172,7 +172,7 @@ spec:
                   type: RuntimeDefault
               containers:
               - name: operator
-                image: ghcr.io/ahmershahdev/restorejury-operator@sha256:0382f0119a36ccc105232d93d9495354fef69dd49a46c9f26c0bea9d3ac6aeaf
+                image: ghcr.io/ahmershahdev/restorejury-operator:1.0.0
                 securityContext:
                   allowPrivilegeEscalation: false
                   readOnlyRootFilesystem: true
@@ -317,4 +317,4 @@ spec:
         description: dataAge
   relatedImages:
   - name: operator
-    image: ghcr.io/ahmershahdev/restorejury-operator@sha256:0382f0119a36ccc105232d93d9495354fef69dd49a46c9f26c0bea9d3ac6aeaf
+    image: ghcr.io/ahmershahdev/restorejury-operator:1.0.0

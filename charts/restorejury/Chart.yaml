@@ -2,11 +2,11 @@ apiVersion: v2
 name: restorejury
 description: Scheduled database backup restore verification and evidence
 type: application
-version: 0.1.0
-appVersion: "0.1.0-SNAPSHOT"
+version: 1.0.0
+appVersion: "1.0.0"
 kubeVersion: ">=1.30.0-0"
 home: https://restorejury.ahmershah.dev
-icon: https://restorejury.ahmershah.dev/favicon.svg
+icon: https://raw.githubusercontent.com/ahmershahdev/restorejury/main/web/public/favicon.svg
 sources:
   - https://github.com/ahmershahdev/restorejury
 keywords:
@@ -14,3 +14,16 @@ keywords:
   - recovery
   - postgres
   - mysql
+annotations:
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/operator: "true"
+  artifacthub.io/images: |
+    - name: restorejury-operator
+      image: ghcr.io/ahmershahdev/restorejury-operator:1.0.0
+    - name: restorejury-api
+      image: ghcr.io/ahmershahdev/restorejury-api:1.0.0
+  artifacthub.io/links: |
+    - name: Installation guide
+      url: https://github.com/ahmershahdev/restorejury/blob/main/docs/install.md
+    - name: Operations guide
+      url: https://github.com/ahmershahdev/restorejury/blob/main/docs/operate.md

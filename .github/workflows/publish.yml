@@ -98,3 +98,78 @@ jobs:
           cosign verify --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref"
           echo "\`$ref\`" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Build and publish release packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          registry="ghcr.io/$OWNER"
+          mkdir -p "$RUNNER_TEMP/release"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o "$RUNNER_TEMP/helm.tar.gz"
+          echo "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  $RUNNER_TEMP/helm.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP"
+          helm="$RUNNER_TEMP/linux-amd64/helm"
+          python3 -m venv "$RUNNER_TEMP/release-venv"
+          python="$RUNNER_TEMP/release-venv/bin/python"
+          "$RUNNER_TEMP/release-venv/bin/pip" install PyYAML==6.0.3
+          for component in operator api; do
+            image="$registry/restorejury-$component"
+            digest=$(docker buildx imagetools inspect "$image:$version" --format '{{json .Manifest}}' | jq -er '.digest')
+            cosign verify --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image@$digest"
+            COMPONENT="$component" IMAGE="$image@$digest" "$python" - <<'PY'
+          import os
+          from pathlib import Path
+          import yaml
+          path = Path("charts/restorejury/values.yaml")
+          values = yaml.safe_load(path.read_text())
+          values[os.environ["COMPONENT"]]["image"] = os.environ["IMAGE"]
+          path.write_text(yaml.safe_dump(values, sort_keys=False))
+          PY
+          done
+          "$helm" lint charts/restorejury --set api.existingSecret=fixture
+          "$helm" template restorejury charts/restorejury --set api.enabled=false --include-crds |
+            "$python" scripts/generate-bundle.py --version "$version"
+          "$helm" package charts/restorejury --destination "$RUNNER_TEMP/release"
+          echo "$GH_TOKEN" | "$helm" registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          "$helm" push "$RUNNER_TEMP/release/restorejury-$version.tgz" "oci://$registry"
+          "$helm" pull "oci://$registry/restorejury" --version "$version" --destination "$RUNNER_TEMP"
+          cmp "$RUNNER_TEMP/release/restorejury-$version.tgz" "$RUNNER_TEMP/restorejury-$version.tgz"
+          bundle="$registry/restorejury-bundle:$version"
+          docker buildx build --platform linux/amd64 --provenance=false --push --tag "$bundle" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -f bundle/Dockerfile bundle
+          bundle_digest=$(docker buildx imagetools inspect "$bundle" --format '{{json .Manifest}}' | jq -er '.digest')
+          cosign sign --yes "$registry/restorejury-bundle@$bundle_digest"
+          cosign verify --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$registry/restorejury-bundle@$bundle_digest"
+          tar -czf "$RUNNER_TEMP/release/restorejury-bundle-$version.tar.gz" -C bundle/generated .
+          (
+            cd "$RUNNER_TEMP/release"
+            sha256sum *.tgz *.tar.gz > SHA256SUMS
+          )
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "RestoreJury $GITHUB_REF_NAME" --generate-notes \
+            "$RUNNER_TEMP/release/restorejury-$version.tgz" "$RUNNER_TEMP/release/restorejury-bundle-$version.tar.gz" \
+            "$RUNNER_TEMP/release/SHA256SUMS"

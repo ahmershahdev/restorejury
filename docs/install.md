@@ -62,6 +62,13 @@ helm upgrade --install restorejury charts/restorejury \
 kubectl -n restorejury-system get deployments,pods,services
 ```
 
+For the published version, install the OCI chart from the registry:
+
+```sh
+helm upgrade --install restorejury oci://ghcr.io/ahmershahdev/restorejury \
+  --version 1.0.0 --namespace restorejury-system --values values-local.yaml --wait --timeout 5m
+```
+
 The API service is internal to the cluster. Use a local port-forward to validate the dashboard and API:
 
 ```sh
@@ -113,6 +120,11 @@ helm template restorejury charts/restorejury --namespace restorejury-system \
 Install the bundle through your OLM catalog or `operator-sdk run bundle`, and grant the resulting
 `restorejury-operator` service account a namespaced Role and RoleBinding with `get` on only the permitted
 backup and keyset Secret names. Use the full Helm installation for bundled evidence and dashboard access.
+
+```sh
+operator-sdk run bundle ghcr.io/ahmershahdev/restorejury-bundle:1.0.0 \
+  --namespace restorejury-system
+```
 
 ## Upgrade and remove
 
