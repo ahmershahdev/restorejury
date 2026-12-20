@@ -26,8 +26,8 @@ public class SecurityConfiguration {
 	@Order(1)
 	SecurityFilterChain ingestion(HttpSecurity http, @Value("${restorejury.ingest.token}") String token)
 			throws Exception {
-		if (token.length() < 32) {
-			throw new IllegalArgumentException("The ingestion token must be at least 32 characters");
+		if (!token.matches("[A-Za-z0-9._~+/-]{32,}={0,2}")) {
+			throw new IllegalArgumentException("Configure a high-entropy bearer token of at least 32 characters");
 		}
 		byte[] expected = token.getBytes(StandardCharsets.UTF_8);
 		return http.securityMatcher(INGEST_PATH)

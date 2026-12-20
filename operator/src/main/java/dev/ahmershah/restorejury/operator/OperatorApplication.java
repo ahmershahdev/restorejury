@@ -2,6 +2,7 @@ package dev.ahmershah.restorejury.operator;
 
 import java.time.Clock;
 
+import dev.ahmershah.restorejury.operator.evidence.HttpEvidencePublisher;
 import dev.ahmershah.restorejury.operator.reconcile.RestoreTrialReconciler;
 import dev.ahmershah.restorejury.operator.reconcile.TrialRunReconciler;
 import dev.ahmershah.restorejury.operator.workspace.MysqlRestore;
@@ -28,7 +29,8 @@ public class OperatorApplication {
 	}
 
 	@Bean(initMethod = "start", destroyMethod = "stop")
-	Operator operator(KubernetesClient client, @Value("${restorejury.namespace:default}") String namespace) {
+	Operator operator(KubernetesClient client, HttpEvidencePublisher publisher,
+			@Value("${restorejury.namespace:default}") String namespace) {
 		Operator operator = new Operator(config -> config.withKubernetesClient(client)
 			.withUseVirtualThreads(true)
 			.withLeaderElectionConfiguration(
@@ -41,8 +43,14 @@ public class OperatorApplication {
 		operator.register(new TrialRunReconciler(run -> switch (run.getSpec().trial().engine()) {
 			case PostgreSQL -> postgres;
 			case MySQL -> mysql;
-		}, Clock.systemUTC()), config -> config.settingNamespaces(namespace));
+		}, Clock.systemUTC(), publisher.enabled() ? publisher : null), config -> config.settingNamespaces(namespace));
 		return operator;
+	}
+
+	@Bean(destroyMethod = "close")
+	HttpEvidencePublisher evidencePublisher(@Value("${restorejury.evidence.endpoint:}") String endpoint,
+			@Value("${restorejury.evidence.token:}") String token) {
+		return new HttpEvidencePublisher(endpoint, token);
 	}
 
 }

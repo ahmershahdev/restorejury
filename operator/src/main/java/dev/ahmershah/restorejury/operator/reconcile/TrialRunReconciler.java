@@ -6,13 +6,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 
 import dev.ahmershah.restorejury.core.CheckResult;
 import dev.ahmershah.restorejury.core.Phase;
+import dev.ahmershah.restorejury.core.RunEvidence;
 import dev.ahmershah.restorejury.core.Verdict;
 import dev.ahmershah.restorejury.operator.backup.BackupIntegrityException;
+import dev.ahmershah.restorejury.operator.evidence.EvidencePublisher;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import dev.ahmershah.restorejury.operator.resources.TrialRun.DataAge;
 import dev.ahmershah.restorejury.operator.resources.TrialRun.Status;
@@ -34,13 +37,20 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 
 	private final Clock clock;
 
+	private final EvidencePublisher publisher;
+
 	public TrialRunReconciler(TrialExecution execution, Clock clock) {
 		this(run -> execution, clock);
 	}
 
 	public TrialRunReconciler(Function<TrialRun, TrialExecution> execution, Clock clock) {
+		this(execution, clock, null);
+	}
+
+	public TrialRunReconciler(Function<TrialRun, TrialExecution> execution, Clock clock, EvidencePublisher publisher) {
 		this.execution = execution;
 		this.clock = clock;
+		this.publisher = publisher;
 	}
 
 	@Override
@@ -51,7 +61,7 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 		}
 		Phase phase = current.phase();
 		if (phase.isTerminal()) {
-			return UpdateControl.noUpdate();
+			return needsPublication(current) ? publishFinalized(run, current) : UpdateControl.noUpdate();
 		}
 		if (phase == Phase.Cleaning) {
 			return finish(run, current);
@@ -103,19 +113,66 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 
 	@Override
 	public DeleteControl cleanup(TrialRun run, Context<TrialRun> context) {
-		return cleanupComplete(run) ? DeleteControl.defaultDelete()
-				: DeleteControl.noFinalizerRemoval().rescheduleAfter(2000);
+		Status current = run.getStatus();
+		if (!cleanupComplete(run) || (needsPublication(current) && !publish(run, current))) {
+			return DeleteControl.noFinalizerRemoval().rescheduleAfter(2000);
+		}
+		return DeleteControl.defaultDelete();
 	}
 
 	private UpdateControl<TrialRun> finish(TrialRun run, Status current) {
+		if (needsPublication(current)) {
+			return publishFinalized(run, current);
+		}
 		if (!cleanupComplete(run)) {
 			return UpdateControl.<TrialRun>noUpdate().rescheduleAfter(Duration.ofSeconds(2));
 		}
 		Phase verdict = current.verdict() == null ? Phase.Error : current.verdict();
 		Instant started = current.startedAt() == null ? null : Instant.parse(current.startedAt());
-		run.setStatus(
-				nextStatus(run, verdict, current.reason(), started, verdict, current.checks(), current.dataAge()));
+		Status completed = nextStatus(run, verdict, current.reason(), started, verdict, current.checks(),
+				current.dataAge());
+		if (this.publisher != null) {
+			// Persist the immutable payload before sending it, so a retry after an
+			// ambiguous response is identical.
+			run.setStatus(completed.withPhase(Phase.Cleaning, false));
+			return UpdateControl.patchStatus(run).reschedule();
+		}
+		run.setStatus(completed);
 		return UpdateControl.patchStatus(run);
+	}
+
+	private boolean needsPublication(Status status) {
+		return this.publisher != null && status != null && status.finishedAt() != null && !status.evidencePublished();
+	}
+
+	private UpdateControl<TrialRun> publishFinalized(TrialRun run, Status status) {
+		if (!publish(run, status)) {
+			return UpdateControl.<TrialRun>noUpdate().rescheduleAfter(Duration.ofSeconds(2));
+		}
+		run.setStatus(status.withPhase(status.verdict() == null ? status.phase() : status.verdict(), true));
+		return UpdateControl.patchStatus(run);
+	}
+
+	private boolean publish(TrialRun run, Status status) {
+		try {
+			var spec = run.getSpec();
+			var trial = spec.trial();
+			var metadata = run.getMetadata();
+			var identity = new RunEvidence.Trial(spec.trialUid(), metadata.getNamespace(), spec.trialName(),
+					spec.trialGeneration(), trial.engine().name(), trial.engineVersion(), trial.schedule(),
+					trial.timeZone(), trial.timeLimitSeconds());
+			var age = status.dataAge() == null ? null
+					: new RunEvidence.DataAge(status.dataAge().newestDataAt(), status.dataAge().seconds());
+			this.publisher.publish(new RunEvidence(UUID.fromString(metadata.getUid()), identity, metadata.getName(),
+					status.verdict() == null ? status.phase() : status.verdict(), status.reason(), status.startedAt(),
+					status.finishedAt(), status.checks(), status.phaseDurationsMillis(), age));
+			return true;
+		}
+		catch (IOException | RuntimeException ex) {
+			LOGGER.warn("Evidence publication for run {} will retry ({})", run.getMetadata().getUid(),
+					ex.getClass().getSimpleName());
+			return false;
+		}
 	}
 
 	private boolean cleanupComplete(TrialRun run) {
