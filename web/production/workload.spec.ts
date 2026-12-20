@@ -22,6 +22,15 @@ const records = Array.from({ length: total }, (_, index) => ({
   dataAge: { newestDataAt: `${date}T00:00:00Z`, seconds: 2 },
   events: [{ occurredAt: finishedAt, phase: verdicts[index % 3], message: 'Trial completed' }],
 }))
+const updates = Array.from({ length: 5 }, (_, index) => Array.from({ length: 10 }, (_, iteration) => {
+  const source = records[index]
+  const verdict = verdicts[(index + 1) % 3]
+  const startedAt = `${date}T00:01:${String(iteration * 3).padStart(2, '0')}Z`
+  const finishedAt = new Date(Date.parse(startedAt) + 2000).toISOString()
+  return { ...source, id: randomUUID(), runName: `${source.runName}-${iteration}`, verdict, startedAt, finishedAt,
+    checks: [{ ...source.checks[0], phase: verdict }],
+    events: [{ ...source.events[0], phase: verdict, occurredAt: finishedAt }] }
+}))
 
 async function ingest(writer: APIRequestContext, data: unknown) {
   for (let attempt = 0; attempt < 10; attempt++) {
@@ -49,7 +58,9 @@ async function smoke() {
     expect((await reader.post('/internal/v1/evidence', { data: records[0] })).status()).toBe(401)
     expect((await writer.post('/internal/v1/evidence', { data: { invalid: 'evidence' } })).status()).toBe(400)
     expect((await writer.post('/internal/v1/evidence', { data: { oversized: 'x'.repeat(525_000) } })).status()).toBe(413)
-    for (let index = 0; index < records.length; index += 5) {
+    const firstRace = await Promise.all(Array.from({ length: 5 }, () => ingest(writer, records[0])))
+    expect(firstRace.sort()).toEqual([201, 204, 204, 204, 204])
+    for (let index = 1; index < records.length; index += 5) {
       const statuses = await Promise.all(records.slice(index, index + 5).map(record => ingest(writer, record)))
       expect(statuses.every(status => status === 201)).toBeTruthy()
     }
@@ -160,22 +171,43 @@ test('five isolated OIDC users complete workflows and sustain concurrent traffic
     expect(errors).toEqual([])
 
     const timings: number[] = []
-    await Promise.all(pages.map(async (page, index) => {
-      for (let iteration = 0; iteration < 20; iteration++) {
-        const start = performance.now()
-        const response = await page.request.get(base + `/api/v1/runs/${records[index].id}`)
-        expect(response.status()).toBe(200)
-        timings.push(performance.now() - start)
-        await response.dispose()
-        await delay(600)
-      }
-    }))
+    const writer = await request.newContext({ baseURL: base, extraHTTPHeaders: { Authorization: `Bearer ${process.env.TEST_INGEST_TOKEN}` } })
+    try {
+      await Promise.all([...pages.map(async (page, index) => {
+        for (let iteration = 0; iteration < 60; iteration++) {
+          const start = performance.now()
+          const response = await page.request.get(base + `/api/v1/runs/${records[index].id}`)
+          expect(response.status()).toBe(200)
+          timings.push(performance.now() - start)
+          await response.dispose()
+          await delay(600)
+        }
+      }), ...updates.map(async runs => {
+        for (const run of runs) {
+          expect(await ingest(writer, run)).toBe(201)
+          await delay(1000)
+        }
+      })])
+    } finally {
+      await writer.dispose()
+    }
     timings.sort((a, b) => a - b)
     const p95 = timings[Math.ceil(timings.length * 0.95) - 1]
     expect(p95).toBeLessThan(5000)
-    console.log(`Sustained: ${timings.length} successful reads, p95 ${Math.round(p95)} ms`)
+    console.log(`Mixed workload: ${timings.length} successful reads, ${updates.flat().length} new runs, p95 ${Math.round(p95)} ms`)
 
-    const burst = (await Promise.all(pages.map(page => Promise.all(Array.from({ length: 40 }, async () => {
+    await Promise.all(pages.map(async (page, index) => {
+      const newest = updates[index].at(-1)!
+      await page.getByRole('searchbox').fill(account(index))
+      await page.getByRole('button', { name: 'Refresh' }).click()
+      await expect(page.getByRole('link', { name: account(index) })).toHaveAttribute('href', `/runs/${newest.id}`)
+      const report = await (await page.request.get(base + `/api/v1/reports/${account(index)}?from=${date}&to=${date}&format=json`)).json()
+      expect(report.entries).toHaveLength(11)
+      expect(report.chain.valid).toBe(true)
+      expect(report.chain.entries).toBe(total + updates.flat().length)
+    }))
+
+    const burst = (await Promise.all(pages.map(page => Promise.all(Array.from({ length: 100 }, async () => {
       const response = await page.request.get(base + '/api/v1/trials?limit=1')
       const status = response.status()
       if (status === 429) {

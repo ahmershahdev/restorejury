@@ -137,6 +137,12 @@ For the web workspace, run `npm ci --ignore-scripts` inside `web/` followed by `
 `npm run typecheck` and `npm test`.
 Run `npm run browser:install -- chromium` and `npm run test:browser` for the keyboard, responsive, accessible-role,
 contrast and report-download browser tests. The tests use local fixture responses and axe WCAG 2.1 AA checks.
+For the production workload, build the web and API as above, then run
+`docker build -f api/Dockerfile -t restorejury-api:ci .` and `bash scripts/test-production.sh` from the repository root.
+The script starts isolated PostgreSQL, Keycloak, API and Chromium containers with generated fixture credentials.
+Five users exercise role-specific browser workflows, mixed evidence reads and writes, rate limiting, and restart
+persistence. CI also runs five restore trials through
+the installed Helm chart using real PostgreSQL and MySQL containers and checks all three terminal verdicts.
 `npm run dev` starts the local web development server. Set `RESTOREJURY_API_ORIGIN` to the API server's origin
 before starting Vite. The dashboard accepts the configured read token in memory, refreshes the latest database
 verdicts every minute, and shows recorded data age and recovery time with search and verdict filters.
