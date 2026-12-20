@@ -17,6 +17,7 @@ The operator publishes immutable completed evidence to a PostgreSQL-backed API. 
 
 The dashboard displays the latest completed verdict, measured data age and recovery time for each recorded database. Missing measurements are shown as unavailable. Evidence access requires authorization.
 Each run page presents phase timings, SQL check results and timestamped activity events when recorded. Configured OIDC groups provide viewer and operator access; operators can verify the stored evidence chain from the dashboard.
+Configured webhook and SMTP destinations receive a notification when a database's latest recorded verdict changes. Delivery uses a durable queue, retries, and signed webhook bodies.
 
 ## Development and deployment
 
