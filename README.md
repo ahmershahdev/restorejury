@@ -55,7 +55,7 @@ Configure a separate `RESTOREJURY_READ_TOKEN` to read the latest recorded databa
 through `/api/v1/trials`, `/api/v1/runs` and `/api/v1/verdicts`. Lists use keyset pagination with a maximum of 100 rows.
 The [OpenAPI contract](api/src/main/resources/openapi.yaml) is also available at `/api/v1/openapi.yaml`.
 Each durable verdict extends the evidence hash chain in the same transaction as its insertion. Run
-`java -jar api/target/api-0.1.0-SNAPSHOT.jar verify` with the evidence database configuration to check the chain.
+`java -jar api/target/api-1.0.0.jar verify` with the evidence database configuration to check the chain.
 The command prints the record count and head hash for independent audit records, and returns a nonzero exit code if
 evidence has changed or records are missing.
 Prometheus metrics are exposed at `/actuator/prometheus` using the read token, with a configurable
@@ -97,8 +97,8 @@ deduplicate using the stable run event ID. `RESTOREJURY_NOTIFY_POLL` controls th
 
 ### Local development
 
-The Helm chart in `charts/restorejury` installs the operator, CRDs and optional evidence API using
-the published, digest-pinned images.
+The Helm chart in `charts/restorejury` installs the operator, CRDs and optional evidence API.
+Published release charts pin the verified image digests.
 Set `api.existingSecret` to the API configuration Secret, and list backup and encryption Secrets in
 `operator.backupSecretNames`. Override the chart image references to use locally built images.
 For HTTPS access, enable `ingress.enabled` and configure `ingress.className`, `ingress.host` and
@@ -117,7 +117,7 @@ The image publishing workflow builds Linux AMD64 and ARM64 images, verifies that
 SPDX SBOM, then signs and verifies the image index digest with Sigstore and the GitHub Actions workload identity.
 The workflow uses GitHub's short-lived registry credentials and accepts release tags matching the Maven version.
 Images are available from GitHub Container Registry as `ghcr.io/ahmershahdev/restorejury-operator` and
-`ghcr.io/ahmershahdev/restorejury-api`. The chart pins the verified image digests.
+`ghcr.io/ahmershahdev/restorejury-api`.
 
 Run [the kind demo](docs/demo.md) to see a good and a broken backup restore, evidence publication and dashboard.
 
@@ -140,7 +140,7 @@ Apply the resource definitions to a disposable Kubernetes cluster with
 `kubectl apply -f operator/src/main/resources/crds/restorejury.yaml`. A `RestoreTrial` describes the backup and SQL
 checks. Each `TrialRun` carries an immutable input snapshot and a status subresource that records its phase.
 
-Build the operator with `./mvnw verify` and start it with `java -jar operator/target/operator-0.1.0-SNAPSHOT.jar`.
+Build the operator with `./mvnw verify` and start it with `java -jar operator/target/operator-1.0.0.jar`.
 It watches the `default` namespace by default. Set `--restorejury.namespace=<namespace>` to select another.
 The source Secret must contain `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, with permissions limited to reading
 the backup. Temporary credentials can also include `AWS_SESSION_TOKEN`.

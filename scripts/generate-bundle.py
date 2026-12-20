@@ -45,7 +45,7 @@ def owned_crd(crd, resources):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", default="0.1.0")
+    parser.add_argument("--version", default="1.0.0")
     args = parser.parse_args()
     objects = [obj for obj in yaml.safe_load_all(sys.stdin) if obj]
     deployment = next(obj for obj in objects if obj["kind"] == "Deployment")
@@ -83,7 +83,7 @@ def main():
                            "Run read-only checks and record recovery verdicts and measurements.",
             "version": args.version,
             "minKubeVersion": "1.30.0",
-            "maturity": "alpha",
+            "maturity": "stable",
             "provider": {"name": "RestoreJury", "url": "https://restorejury.ahmershah.dev"},
             "maintainers": [{"name": "RestoreJury"}],
             "links": [{"name": "Documentation", "url": REPO}],

@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: RestoreJury evidence API
-  version: 0.1.0
+  version: 1.0.0
   description: Recorded database recovery verdicts, timings, and read-only check results.
 servers:
   - url: /
