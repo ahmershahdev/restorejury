@@ -105,6 +105,13 @@ For HTTPS access, enable `ingress.enabled` and configure `ingress.className`, `i
 The chart's admission policy constrains operator workspace writes and exec requests to restricted run namespaces.
 Use a cluster network implementation that enforces NetworkPolicy.
 
+The OLM bundle in `bundle/generated` describes an operator installed in its own namespace. Generate its
+workspace admission policy from the chart before granting the bundle's permissions, using
+`helm template restorejury charts/restorejury --namespace <namespace> --set api.enabled=false --show-only templates/workspace-policy.yaml`
+and apply that manifest to the cluster. Grant its `restorejury-operator` service account read access to the named
+backup and encryption Secrets with a namespaced Role and RoleBinding. For evidence and dashboard access,
+install the Helm chart with the API enabled.
+
 Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
 `web/`, then run `./mvnw clean verify` (Windows: `mvnw.cmd clean verify`) from the repository root. The API's
 executable JAR includes the production dashboard, served on the same origin at `/`. HTML receives a fresh CSP nonce

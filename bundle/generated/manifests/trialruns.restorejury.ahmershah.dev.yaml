@@ -1,0 +1,266 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: trialruns.restorejury.ahmershah.dev
+spec:
+  group: restorejury.ahmershah.dev
+  scope: Namespaced
+  names:
+    plural: trialruns
+    singular: trialrun
+    kind: TrialRun
+    shortNames:
+    - tr
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Phase
+      type: string
+      jsonPath: .status.phase
+    - name: Trial
+      type: string
+      jsonPath: .spec.trialName
+    schema:
+      openAPIV3Schema:
+        type: object
+        required:
+        - spec
+        properties:
+          spec:
+            type: object
+            required:
+            - trialName
+            - trialUid
+            - trialGeneration
+            - trial
+            x-kubernetes-validations:
+            - rule: self == oldSelf
+              message: A run's input snapshot is immutable
+            properties:
+              trialName:
+                type: string
+                minLength: 1
+                maxLength: 253
+              trialUid:
+                type: string
+                minLength: 1
+                maxLength: 128
+              trialGeneration:
+                type: integer
+                format: int64
+                minimum: 1
+              trial:
+                type: object
+                required:
+                - source
+                - engine
+                - engineVersion
+                - checks
+                - timeLimitSeconds
+                x-kubernetes-validations:
+                - rule: 'self.engine == ''PostgreSQL'' ? !self.engineVersion.contains(''.'')
+                    : self.engineVersion.contains(''.'')'
+                  message: PostgreSQL uses a major version and MySQL uses a major.minor
+                    version
+                properties:
+                  source:
+                    type: object
+                    required:
+                    - bucket
+                    - key
+                    - sha256
+                    - region
+                    - credentialSecret
+                    properties:
+                      bucket:
+                        type: string
+                        minLength: 3
+                        maxLength: 63
+                        pattern: ^[a-z0-9][a-z0-9.-]*[a-z0-9]$
+                      key:
+                        type: string
+                        minLength: 1
+                        maxLength: 1024
+                      sha256:
+                        type: string
+                        pattern: ^[a-fA-F0-9]{64}$
+                      region:
+                        type: string
+                        minLength: 1
+                        maxLength: 64
+                      endpoint:
+                        type: string
+                        maxLength: 2048
+                        pattern: ^https?://[^/@?#]+/?$
+                      credentialSecret:
+                        type: string
+                        maxLength: 253
+                        pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
+                      compression:
+                        type: string
+                        enum:
+                        - None
+                        - Gzip
+                        default: None
+                      encryptionSecret:
+                        type: string
+                        maxLength: 253
+                        pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
+                  engine:
+                    type: string
+                    enum:
+                    - PostgreSQL
+                    - MySQL
+                  engineVersion:
+                    type: string
+                    maxLength: 5
+                    pattern: ^[1-9][0-9]?(\.[0-9]{1,2})?$
+                  schedule:
+                    type: string
+                    minLength: 1
+                    maxLength: 128
+                  timeZone:
+                    type: string
+                    default: UTC
+                    minLength: 1
+                    maxLength: 128
+                  concurrencyPolicy:
+                    type: string
+                    default: Forbid
+                    enum:
+                    - Forbid
+                    - Allow
+                  dataAgeQuery:
+                    type: string
+                    minLength: 1
+                    maxLength: 16384
+                  checks:
+                    type: array
+                    minItems: 1
+                    maxItems: 100
+                    x-kubernetes-list-type: map
+                    x-kubernetes-list-map-keys:
+                    - name
+                    items:
+                      type: object
+                      required:
+                      - name
+                      - query
+                      - expected
+                      properties:
+                        name:
+                          type: string
+                          minLength: 1
+                          maxLength: 128
+                        query:
+                          type: string
+                          minLength: 1
+                          maxLength: 16384
+                        expected:
+                          type: string
+                          maxLength: 4096
+                  timeLimitSeconds:
+                    type: integer
+                    minimum: 1
+                    maximum: 86400
+          status:
+            type: object
+            properties:
+              phase: &id001
+                type: string
+                enum:
+                - Pending
+                - Fetching
+                - Restoring
+                - Checking
+                - Cleaning
+                - Passed
+                - Failed
+                - Error
+              verdict:
+                type: string
+                enum:
+                - Passed
+                - Failed
+                - Error
+              checks:
+                type: array
+                maxItems: 100
+                items:
+                  type: object
+                  required:
+                  - name
+                  - phase
+                  - reason
+                  - durationMillis
+                  properties:
+                    name:
+                      type: string
+                    phase:
+                      type: string
+                      enum:
+                      - Passed
+                      - Failed
+                      - Error
+                    reason:
+                      type: string
+                    durationMillis:
+                      type: integer
+                      format: int64
+                      minimum: 0
+              reason:
+                type: string
+                maxLength: 2048
+              startedAt:
+                type: string
+                format: date-time
+              finishedAt:
+                type: string
+                format: date-time
+              evidencePublished:
+                type: boolean
+              phaseStartedAt:
+                type: string
+                format: date-time
+              phaseDurationsMillis:
+                type: object
+                maxProperties: 5
+                additionalProperties:
+                  type: integer
+                  format: int64
+                  minimum: 0
+              events:
+                type: array
+                maxItems: 8
+                items:
+                  type: object
+                  required:
+                  - occurredAt
+                  - phase
+                  - message
+                  properties:
+                    occurredAt:
+                      type: string
+                      format: date-time
+                    phase: *id001
+                    message:
+                      type: string
+                      minLength: 1
+                      maxLength: 2048
+              dataAge:
+                type: object
+                required:
+                - newestDataAt
+                - seconds
+                properties:
+                  newestDataAt:
+                    type: string
+                    format: date-time
+                  seconds:
+                    type: integer
+                    format: int64
+                    minimum: 0

@@ -1,0 +1,320 @@
+apiVersion: operators.coreos.com/v1alpha1
+kind: ClusterServiceVersion
+metadata:
+  name: restorejury.v0.1.0
+  annotations:
+    alm-examples: '[{"apiVersion": "restorejury.ahmershah.dev/v1alpha1", "kind": "RestoreTrial",
+      "metadata": {"name": "example"}, "spec": {"source": {"bucket": "example-backups",
+      "key": "example.dump", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "region": "us-east-1", "credentialSecret": "example-reader"}, "engine": "PostgreSQL",
+      "engineVersion": "18", "checks": [{"name": "count", "query": "SELECT 1", "expected":
+      "1"}], "timeLimitSeconds": 300}}, {"apiVersion": "restorejury.ahmershah.dev/v1alpha1",
+      "kind": "TrialRun", "metadata": {"name": "example-run"}, "spec": {"trialName":
+      "example", "trialUid": "fixture-uid", "trialGeneration": 1, "trial": {"source":
+      {"bucket": "example-backups", "key": "example.dump", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "region": "us-east-1", "credentialSecret": "example-reader"}, "engine": "PostgreSQL",
+      "engineVersion": "18", "checks": [{"name": "count", "query": "SELECT 1", "expected":
+      "1"}], "timeLimitSeconds": 300}}}]'
+    capabilities: Basic Install
+    categories: Database, Monitoring
+    containerImage: ghcr.io/ahmershahdev/restorejury-operator:0.1.0-SNAPSHOT
+    description: Scheduled PostgreSQL and MySQL backup restore verification
+    repository: https://github.com/ahmershahdev/restorejury
+    support: RestoreJury
+spec:
+  displayName: RestoreJury
+  description: Verify backups by restoring them into disposable Kubernetes namespaces.
+    Run read-only checks and record recovery verdicts and measurements.
+  version: 0.1.0
+  minKubeVersion: 1.30.0
+  maturity: alpha
+  provider:
+    name: RestoreJury
+    url: https://restorejury.ahmershah.dev
+  maintainers:
+  - name: RestoreJury
+  links:
+  - name: Documentation
+    url: https://github.com/ahmershahdev/restorejury
+  keywords:
+  - backup
+  - recovery
+  - postgresql
+  - mysql
+  icon:
+  - base64data: PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9IiNiNmYzNmIiLz4KICA8cGF0aCBkPSJNMTUgMjFjMC01IDcuNi05IDE3LTlzMTcgNCAxNyA5LTcuNiA5LTE3IDktMTctNC0xNy05em0wIDB2MjFjMCA1IDcuNiA5IDE3IDkgMyAwIDUuOC0uNCA4LjMtMS4xTTE1IDMyYzAgNSA3LjYgOSAxNyA5IiBmaWxsPSJub25lIiBzdHJva2U9IiMxNTIzMTkiIHN0cm9rZS13aWR0aD0iMy44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJtMzcgMzkgNi41IDYuNUw1NCAzNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTUyMzE5IiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=
+    mediatype: image/svg+xml
+  installModes:
+  - type: OwnNamespace
+    supported: true
+  - type: SingleNamespace
+    supported: false
+  - type: MultiNamespace
+    supported: false
+  - type: AllNamespaces
+    supported: false
+  install:
+    strategy: deployment
+    spec:
+      permissions:
+      - serviceAccountName: restorejury-operator
+        rules:
+        - apiGroups:
+          - restorejury.ahmershah.dev
+          resources:
+          - restoretrials
+          verbs:
+          - get
+          - list
+          - watch
+        - apiGroups:
+          - restorejury.ahmershah.dev
+          resources:
+          - restoretrials/status
+          - trialruns/status
+          verbs:
+          - get
+          - patch
+          - update
+        - apiGroups:
+          - restorejury.ahmershah.dev
+          resources:
+          - trialruns
+          verbs:
+          - get
+          - list
+          - watch
+          - create
+          - patch
+          - update
+        - apiGroups:
+          - coordination.k8s.io
+          resources:
+          - leases
+          verbs:
+          - create
+        - apiGroups:
+          - coordination.k8s.io
+          resources:
+          - leases
+          resourceNames:
+          - restorejury-operator
+          verbs:
+          - get
+          - patch
+          - update
+      clusterPermissions:
+      - serviceAccountName: restorejury-operator
+        rules:
+        - apiGroups:
+          - ''
+          resources:
+          - namespaces
+          verbs:
+          - get
+          - create
+          - delete
+        - apiGroups:
+          - ''
+          resources:
+          - persistentvolumeclaims
+          - resourcequotas
+          verbs:
+          - get
+          - create
+        - apiGroups:
+          - ''
+          resources:
+          - pods
+          verbs:
+          - get
+          - create
+          - list
+          - watch
+        - apiGroups:
+          - networking.k8s.io
+          resources:
+          - networkpolicies
+          verbs:
+          - get
+          - create
+        - apiGroups:
+          - ''
+          resources:
+          - pods/exec
+          resourceNames:
+          - postgres
+          - mysql
+          verbs:
+          - get
+          - create
+      deployments:
+      - name: restorejury-operator
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app.kubernetes.io/name: restorejury-operator
+              app.kubernetes.io/instance: restorejury
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: restorejury-operator
+                app.kubernetes.io/instance: restorejury
+            spec:
+              serviceAccountName: restorejury-operator
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 10001
+                runAsGroup: 10001
+                fsGroup: 10001
+                seccompProfile:
+                  type: RuntimeDefault
+              containers:
+              - name: operator
+                image: ghcr.io/ahmershahdev/restorejury-operator:0.1.0-SNAPSHOT
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                    - ALL
+                resources:
+                  limits:
+                    cpu: '2'
+                    ephemeral-storage: 6Gi
+                    memory: 1Gi
+                  requests:
+                    cpu: 100m
+                    ephemeral-storage: 1Gi
+                    memory: 256Mi
+                env:
+                - name: RESTOREJURY_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              volumes:
+              - name: tmp
+                emptyDir:
+                  sizeLimit: 5Gi
+  customresourcedefinitions:
+    owned:
+    - name: restoretrials.restorejury.ahmershah.dev
+      version: v1alpha1
+      kind: RestoreTrial
+      displayName: Restore Trial
+      description: Backup source, schedule and validation checks
+      resources: &id001
+      - kind: Namespace
+        version: v1
+      - kind: Pod
+        version: v1
+      - kind: PersistentVolumeClaim
+        version: v1
+      - kind: ResourceQuota
+        version: v1
+      - kind: NetworkPolicy
+        version: v1
+      specDescriptors:
+      - path: source
+        displayName: Source
+        description: source
+      - path: engine
+        displayName: Engine
+        description: engine
+      - path: engineVersion
+        displayName: Engine version
+        description: engineVersion
+      - path: schedule
+        displayName: Schedule
+        description: schedule
+      - path: timeZone
+        displayName: Time zone
+        description: timeZone
+      - path: concurrencyPolicy
+        displayName: Concurrency policy
+        description: concurrencyPolicy
+      - path: dataAgeQuery
+        displayName: Data age query
+        description: dataAgeQuery
+      - path: checks
+        displayName: Checks
+        description: checks
+      - path: timeLimitSeconds
+        displayName: Time limit seconds
+        description: timeLimitSeconds
+      statusDescriptors:
+      - path: lastRunName
+        displayName: Last run name
+        description: lastRunName
+      - path: lastPhase
+        displayName: Last phase
+        description: lastPhase
+      - path: observedGeneration
+        displayName: Observed generation
+        description: observedGeneration
+      - path: nextScheduledAt
+        displayName: Next scheduled at
+        description: nextScheduledAt
+      - path: scheduleError
+        displayName: Schedule error
+        description: scheduleError
+    - name: trialruns.restorejury.ahmershah.dev
+      version: v1alpha1
+      kind: TrialRun
+      displayName: Trial Run
+      description: One isolated backup restore execution and its verdict
+      resources: *id001
+      specDescriptors:
+      - path: trialName
+        displayName: Trial name
+        description: trialName
+      - path: trialUid
+        displayName: Trial uid
+        description: trialUid
+      - path: trialGeneration
+        displayName: Trial generation
+        description: trialGeneration
+      - path: trial
+        displayName: Trial
+        description: trial
+      statusDescriptors:
+      - path: phase
+        displayName: Phase
+        description: phase
+      - path: verdict
+        displayName: Verdict
+        description: verdict
+      - path: checks
+        displayName: Checks
+        description: checks
+      - path: reason
+        displayName: Reason
+        description: reason
+      - path: startedAt
+        displayName: Started at
+        description: startedAt
+      - path: finishedAt
+        displayName: Finished at
+        description: finishedAt
+      - path: evidencePublished
+        displayName: Evidence published
+        description: evidencePublished
+      - path: phaseStartedAt
+        displayName: Phase started at
+        description: phaseStartedAt
+      - path: phaseDurationsMillis
+        displayName: Phase durations millis
+        description: phaseDurationsMillis
+      - path: events
+        displayName: Events
+        description: events
+      - path: dataAge
+        displayName: Data age
+        description: dataAge
+  relatedImages:
+  - name: operator
+    image: ghcr.io/ahmershahdev/restorejury-operator:0.1.0-SNAPSHOT
