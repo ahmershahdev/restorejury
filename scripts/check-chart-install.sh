@@ -98,17 +98,26 @@ spec:
     region: us-east-1
     endpoint: http://backup.$fixture.svc:8080
     credentialSecret: fixture-reader
-  engine: PostgreSQL
-  engineVersion: '18'
+  engine: ${4:-PostgreSQL}
+  engineVersion: '${5:-18}'
   checks:
     - name: accounts
       query: SELECT count(*) FROM accounts
-      expected: '1'
+      expected: '${6:-1}'
   timeLimitSeconds: 300
 YAML
 }
 create_trial good-backup accounts.sql "$checksum"
 create_trial broken-backup broken.sql "$broken_checksum"
+trials=(good-backup broken-backup)
+verdicts=(Passed Failed)
+if [[ "${RESTOREJURY_STRESS_TRIALS:-false}" == true ]]; then
+  create_trial mysql-backup accounts.sql "$checksum" MySQL 8.4
+  create_trial mismatched-check accounts.sql "$checksum" PostgreSQL 18 2
+  create_trial missing-backup missing.sql "$checksum"
+  trials+=(mysql-backup mismatched-check missing-backup)
+  verdicts+=(Passed Failed Error)
+fi
 verify_trial() {
   local trial=$1 expected=$2 run uid workspace
   kubectl -n "$namespace" wait --for="jsonpath={.status.lastPhase}=$expected" "restoretrial/$trial" --timeout=360s >&2 || return 1
@@ -119,8 +128,12 @@ verify_trial() {
   test -z "$workspace" || return 1
   printf '%s' "$uid"
 }
-good_uid=$(verify_trial good-backup Passed)
-broken_uid=$(verify_trial broken-backup Failed)
+uids=()
+for i in "${!trials[@]}"; do
+  uid=$(verify_trial "${trials[i]}" "${verdicts[i]}")
+  uids+=("$uid")
+done
+test "$(printf '%s\n' "${uids[@]}" | sort -u | wc -l)" -eq "${#trials[@]}"
 kubectl -n "$namespace" port-forward "svc/$release-api" 18080:8080 > /dev/null 2>&1 &
 forward=$!
 trap 'kill "$forward" 2>/dev/null || true' EXIT
@@ -132,7 +145,8 @@ verify_evidence() {
   curl --fail --silent --show-error --header "Authorization: Bearer $read_token" "http://127.0.0.1:18080/api/v1/runs/$1" |
     python -c 'import json,sys; assert json.load(sys.stdin)["verdict"] == sys.argv[1]' "$2"
 }
-verify_evidence "$good_uid" Passed
-verify_evidence "$broken_uid" Failed
-echo 'Both trials published evidence and cleaned up their workspaces'
+for i in "${!trials[@]}"; do
+  verify_evidence "${uids[i]}" "${verdicts[i]}"
+done
+echo "${#trials[@]} trials published evidence and cleaned up their workspaces"
 kubectl -n "$namespace" get restoretrials
