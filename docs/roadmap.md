@@ -23,7 +23,7 @@ Target: 2027-01-31. Trials run by themselves and report numbers.
 - [x] Cron schedules with a time zone, a concurrency rule and a time limit
 - [x] Recovery time per phase and data age from a user-supplied query
 - [x] Compressed and encrypted dumps, with keys read from Secrets
-- [ ] Failure tests: truncated file, wrong key, wrong engine version, full disk
+- [x] Failure tests: truncated file, wrong key, wrong engine version, full disk
 
 ## M3 Evidence store and API
 
