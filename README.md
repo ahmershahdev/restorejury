@@ -36,6 +36,11 @@ Each completed phase records its elapsed milliseconds. Set `dataAgeQuery` to a r
 integer Unix timestamp in seconds, such as `SELECT EXTRACT(EPOCH FROM MAX(updated_at))::bigint FROM accounts`
 in PostgreSQL or `SELECT UNIX_TIMESTAMP(MAX(updated_at)) FROM accounts` in MySQL with whole-second timestamps.
 The status records the newest data timestamp and its age at check time. Invalid or future timestamps produce `Error`.
+For compressed objects, set `source.compression` to `Gzip`. For authenticated encryption, set
+`source.encryptionSecret` to a Secret in the trial's namespace containing the JSON Tink streaming AEAD keyset under
+`tink-keyset.json`. Encrypt using Tink AES256_GCM_HKDF_1MB with empty associated data and compress before encrypting
+when both are enabled. The SHA-256 in `source.sha256` always covers the stored object as fetched. Decoded backups are
+bounded to 2 GiB and verified again after staging into the isolated workspace.
 
 ### Local development
 

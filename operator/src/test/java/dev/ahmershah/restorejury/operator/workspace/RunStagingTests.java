@@ -16,6 +16,8 @@ class RunStagingTests {
 		TrialRun run = run();
 		var abandoned = RunStaging.create(run);
 		Files.writeString(abandoned.resolve("backup.dump"), "fixture");
+		Files.writeString(abandoned.resolve("decrypted.dump"), "fixture");
+		Files.writeString(abandoned.resolve("decoded.dump"), "fixture");
 		Files.writeString(abandoned.resolve(".restorejury-interrupted.part"), "fixture");
 		TrialRun other = run();
 		var unrelated = RunStaging.create(other);

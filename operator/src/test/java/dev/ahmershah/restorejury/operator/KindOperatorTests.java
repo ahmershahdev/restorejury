@@ -1,5 +1,6 @@
 package dev.ahmershah.restorejury.operator;
 
+import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -8,7 +9,14 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPOutputStream;
 
+import com.google.crypto.tink.InsecureSecretKeyAccess;
+import com.google.crypto.tink.KeysetHandle;
+import com.google.crypto.tink.StreamingAead;
+import com.google.crypto.tink.TinkJsonProtoKeysetFormat;
+import com.google.crypto.tink.streamingaead.PredefinedStreamingAeadParameters;
+import com.google.crypto.tink.streamingaead.StreamingAeadConfig2026;
 import com.sun.net.httpserver.HttpServer;
 import dev.ahmershah.restorejury.core.Phase;
 import dev.ahmershah.restorejury.operator.reconcile.RestoreTrialReconciler;
@@ -37,11 +45,21 @@ class KindOperatorTests {
 		byte[] dump = "CREATE TABLE accounts (id integer); INSERT INTO accounts VALUES (7);"
 			.getBytes(StandardCharsets.UTF_8);
 		String checksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(dump));
+		var configuration = StreamingAeadConfig2026.get();
+		var keyset = KeysetHandle.generateNew(PredefinedStreamingAeadParameters.AES256_GCM_HKDF_1MB, configuration);
+		var encrypted = new ByteArrayOutputStream();
+		try (var stream = keyset.getPrimitive(configuration, StreamingAead.class)
+			.newEncryptingStream(encrypted, new byte[0]); var gzip = new GZIPOutputStream(stream)) {
+			gzip.write(dump);
+		}
+		byte[] encoded = encrypted.toByteArray();
+		String encodedChecksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(encoded));
 		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		server.createContext("/", exchange -> {
-			exchange.sendResponseHeaders(200, dump.length);
+			byte[] body = exchange.getRequestURI().getPath().endsWith("encoded.dump") ? encoded : dump;
+			exchange.sendResponseHeaders(200, body.length);
 			try (var output = exchange.getResponseBody()) {
-				output.write(dump);
+				output.write(body);
 			}
 		});
 		server.start();
@@ -60,6 +78,16 @@ class KindOperatorTests {
 						.addToStringData("AWS_SECRET_ACCESS_KEY", "fixture-secret")
 						.build())
 					.create();
+				client
+					.resource(new SecretBuilder().withNewMetadata()
+						.withName("decrypt-key")
+						.withNamespace(namespace)
+						.endMetadata()
+						.addToStringData("tink-keyset.json",
+								TinkJsonProtoKeysetFormat.serializeKeyset(keyset, configuration,
+										InsecureSecretKeyAccess.get()))
+						.build())
+					.create();
 				rejectSpoofedRun(client, namespace, spec(endpoint, checksum));
 				TrialRun interrupted = interruptedRun(client, namespace, spec(endpoint, checksum));
 				try (var context = new SpringApplicationBuilder(OperatorApplication.class)
@@ -72,7 +100,12 @@ class KindOperatorTests {
 						.waitUntilCondition(run -> run != null && run.getStatus() != null
 								&& run.getStatus().phase() == Phase.Passed, 240, TimeUnit.SECONDS);
 					assertNull(client.namespaces().withName(RunWorkspace.namespaceName(resumed)).get());
-					RestoreTrial good = createTrial(client, namespace, "good", spec(endpoint, checksum));
+					var encodedSource = new TrialSpec.BackupSource("backups", "encoded.dump", encodedChecksum,
+							"us-east-1", endpoint, "reader", TrialSpec.Compression.Gzip, "decrypt-key");
+					var plain = spec(endpoint, checksum);
+					RestoreTrial good = createTrial(client, namespace, "good",
+							new TrialSpec(encodedSource, plain.engine(), plain.engineVersion(), null, plain.checks(),
+									300, null, null, plain.dataAgeQuery()));
 					RestoreTrial bad = createTrial(client, namespace, "bad", spec(endpoint, "0".repeat(64)));
 					TrialSpec postgres = spec(endpoint, checksum);
 					RestoreTrial mysql = createTrial(client, namespace, "mysql",
