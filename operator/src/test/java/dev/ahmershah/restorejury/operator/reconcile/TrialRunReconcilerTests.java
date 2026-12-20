@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import dev.ahmershah.restorejury.core.CheckResult;
 import dev.ahmershah.restorejury.core.Phase;
@@ -70,6 +71,36 @@ class TrialRunReconcilerTests {
 	}
 
 	@Test
+	void retainsPhaseTimingsAndDataAgeAcrossReconcilerRestarts() {
+		TrialRun run = run();
+		var trial = new TrialSpec(null, TrialSpec.Engine.PostgreSQL, "18", null, List.of(), 300, null, null,
+				"SELECT 1");
+		run.setSpec(new TrialRun.Spec("fixture", "uid", 1, trial));
+		for (int step = 0; step < 6; step++) {
+			Clock clock = Clock.offset(CLOCK, Duration.ofSeconds(step * 2L));
+			new TrialRunReconciler(this.execution, clock).reconcile(run, null);
+		}
+		assertEquals(Phase.Passed, run.getStatus().phase());
+		assertEquals(
+				Map.of("Pending", 2000L, "Fetching", 2000L, "Restoring", 2000L, "Checking", 2000L, "Cleaning", 2000L),
+				run.getStatus().phaseDurationsMillis());
+		assertEquals(new TrialRun.DataAge(CLOCK.instant().minusSeconds(60).toString(), 68L), run.getStatus().dataAge());
+	}
+
+	@Test
+	void failedDataAgeQueryPreservesCheckEvidence() {
+		TrialRun run = run();
+		var trial = new TrialSpec(null, TrialSpec.Engine.PostgreSQL, "18", null, List.of(), 300, null, null,
+				"SELECT 1");
+		run.setSpec(new TrialRun.Spec("fixture", "uid", 1, trial));
+		this.execution.newest = CLOCK.instant().plusSeconds(1);
+		run.setStatus(new TrialRun.Status(Phase.Checking, "checking", CLOCK.instant().toString(), null));
+		reconcile(run, Phase.Cleaning);
+		assertEquals(Phase.Error, run.getStatus().verdict());
+		assertEquals(this.execution.checks, run.getStatus().checks());
+	}
+
+	@Test
 	void resumesCleaningAfterRestartAndRetainsFinalizerUntilDone() {
 		TrialRun run = run();
 		run.setStatus(new TrialRun.Status(Phase.Cleaning, "All checks passed", CLOCK.instant().toString(), null,
@@ -106,6 +137,8 @@ class TrialRunReconcilerTests {
 
 		private boolean cleanupReady = true;
 
+		private Instant newest = CLOCK.instant().minusSeconds(60);
+
 		@Override
 		public void prepare(TrialRun run, Duration timeout) {
 			this.actions.add("prepare");
@@ -128,6 +161,11 @@ class TrialRunReconcilerTests {
 		public List<CheckResult> check(TrialRun run, Duration timeout) {
 			this.actions.add("check");
 			return this.checks;
+		}
+
+		@Override
+		public Instant dataTimestamp(TrialRun run, Duration timeout) {
+			return this.newest;
 		}
 
 		@Override

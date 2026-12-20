@@ -75,8 +75,9 @@ class KindOperatorTests {
 					RestoreTrial good = createTrial(client, namespace, "good", spec(endpoint, checksum));
 					RestoreTrial bad = createTrial(client, namespace, "bad", spec(endpoint, "0".repeat(64)));
 					TrialSpec postgres = spec(endpoint, checksum);
-					RestoreTrial mysql = createTrial(client, namespace, "mysql", new TrialSpec(postgres.source(),
-							TrialSpec.Engine.MySQL, "8.4", null, postgres.checks(), 120));
+					RestoreTrial mysql = createTrial(client, namespace, "mysql",
+							new TrialSpec(postgres.source(), TrialSpec.Engine.MySQL, "8.4", null, postgres.checks(),
+									120, null, null, postgres.dataAgeQuery()));
 					assertVerdict(client, good, Phase.Passed);
 					assertVerdict(client, bad, Phase.Failed);
 					assertVerdict(client, mysql, Phase.Passed);
@@ -143,6 +144,13 @@ class KindOperatorTests {
 			.require();
 		assertEquals(expected, run.getStatus().verdict());
 		assertNotNull(run.getStatus().finishedAt());
+		assertNotNull(run.getStatus().phaseDurationsMillis().get("Fetching"));
+		assertNotNull(run.getStatus().phaseDurationsMillis().get("Cleaning"));
+		if (expected == Phase.Passed) {
+			assertEquals(Instant.ofEpochSecond(7).toString(), run.getStatus().dataAge().newestDataAt());
+			assertNotNull(run.getStatus().phaseDurationsMillis().get("Restoring"));
+			assertNotNull(run.getStatus().phaseDurationsMillis().get("Checking"));
+		}
 		assertNull(client.namespaces().withName(RunWorkspace.namespaceName(run)).get());
 		assertEquals(1,
 				client.resources(TrialRun.class)
@@ -158,7 +166,8 @@ class KindOperatorTests {
 		return new TrialSpec(
 				new TrialSpec.BackupSource("backups", "fixture.dump", checksum, "us-east-1", endpoint, "reader"),
 				TrialSpec.Engine.PostgreSQL, "18", null,
-				List.of(new TrialSpec.SqlCheck("account", "SELECT id FROM accounts", "7")), 300);
+				List.of(new TrialSpec.SqlCheck("account", "SELECT id FROM accounts", "7")), 300, null, null,
+				"SELECT MAX(id) FROM accounts");
 	}
 
 }
