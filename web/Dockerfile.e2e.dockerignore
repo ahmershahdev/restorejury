@@ -1,0 +1,6 @@
+**
+!package.json
+!package-lock.json
+!playwright.production.config.ts
+!production/
+!production/**

@@ -75,6 +75,7 @@ test('mobile layout, role-aware action, reduced motion and selection styling', a
     return route.fulfill({ json: { entries: 1, valid: true, headHash: 'a'.repeat(64) } })
   })
   await page.goto('/dashboard')
+  await expect(page.getByText('fixture-operator · operator')).toBeVisible()
   await expect(page.getByText('20m 0s', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Databases' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)

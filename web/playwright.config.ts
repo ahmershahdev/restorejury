@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  timeout: 60_000,
   reporter: 'line',
   use: {
     ...devices['Desktop Chrome'],

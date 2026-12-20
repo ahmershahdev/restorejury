@@ -13,6 +13,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -24,6 +26,8 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
 	private final TokenBuckets buckets;
 
 	private final Map<String, TokenBuckets.Policy> policies;
+
+	private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
 	@Autowired
 	public RequestRateLimitFilter(@Value("${restorejury.rate.read:600}") int read,
@@ -43,7 +47,7 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
 			throws ServletException, IOException {
 		String group = group(request.getServletPath());
 		long wait = group == null ? 0
-				: this.buckets.retryAfter(group + ":" + request.getRemoteAddr(), this.policies.get(group));
+				: this.buckets.retryAfter(group + ":" + client(group, request), this.policies.get(group));
 		if (wait == 0) {
 			chain.doFilter(request, response);
 			return;
@@ -58,6 +62,22 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
 
 	private static TokenBuckets.Policy policy(int perMinute, int burst) {
 		return new TokenBuckets.Policy(perMinute, Math.min(perMinute, burst));
+	}
+
+	private String client(String group, HttpServletRequest request) {
+		if (group.equals("integrity") && request.getHeader("Authorization") == null) {
+			try {
+				var authentication = this.sessions.loadDeferredContext(request).get().getAuthentication();
+				if (authentication != null && authentication.isAuthenticated()
+						&& authentication.getPrincipal() instanceof OidcUser user) {
+					return "subject:" + user.getSubject();
+				}
+			}
+			catch (IllegalStateException ignored) {
+				// A concurrent logout may invalidate the session.
+			}
+		}
+		return "peer:" + request.getRemoteAddr();
 	}
 
 	private static String group(String path) {

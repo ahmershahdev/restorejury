@@ -125,7 +125,7 @@ export function App() {
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
-      <header className="topbar">
+      <header className={signedIn ? 'topbar signed-in' : 'topbar'}>
         <Brand />
         {signedIn ? <div className="account-actions">
           <span>{session.name}{session.role && ` · ${session.role}`}</span>
