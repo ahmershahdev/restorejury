@@ -44,6 +44,9 @@ bounded to 2 GiB and verified again after staging into the isolated workspace.
 CI exercises truncated and wrongly encrypted objects, unavailable engine versions and exhausted database storage.
 The verdict distinguishes invalid backup content (`Failed`) from infrastructure failures (`Error`).
 The API module includes a PostgreSQL evidence schema managed by Flyway and an immutable, idempotent verdict repository.
+Its internal ingestion endpoint accepts authenticated evidence at `POST /internal/v1/evidence`. Configure the API with
+`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` and a high-entropy
+`RESTOREJURY_INGEST_TOKEN` of at least 32 characters.
 
 ### Local development
 

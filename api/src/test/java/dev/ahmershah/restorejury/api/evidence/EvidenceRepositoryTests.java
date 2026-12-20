@@ -72,7 +72,7 @@ class EvidenceRepositoryTests {
 		assertEquals(evidence, repository.find(evidence.id()).orElseThrow());
 	}
 
-	private static RunEvidence evidence(UUID id, Phase phase) {
+	static RunEvidence evidence(UUID id, Phase phase) {
 		var trial = new RunEvidence.Trial("trial-uid", "default", "accounts", 1, "PostgreSQL", "18", "0 9 * * *", "UTC",
 				300);
 		return new RunEvidence(id, trial, "run-1", phase, "Fixture verdict", "2026-12-20T09:00:00Z",
