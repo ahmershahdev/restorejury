@@ -140,11 +140,12 @@ class WorkspaceFailureTests {
 					new TrialSpec(source, engine, run.getSpec().trial().engineVersion(), null,
 							List.of(new TrialSpec.SqlCheck("count", "SELECT 2", "2")), 300)));
 			String name = engine == TrialSpec.Engine.PostgreSQL ? PostgresPod.NAME : MysqlPod.NAME;
-			var client = client(run, name, OK, new PodCommands.Result(0, "2", ""));
-			var checks = engine == TrialSpec.Engine.PostgreSQL
-					? new PostgresRestore(client).check(run, Duration.ofSeconds(20))
-					: new MysqlRestore(client).check(run, Duration.ofSeconds(20));
-			assertEquals(Phase.Passed, checks.getFirst().phase());
+			for (Duration timeout : List.of(Duration.ofSeconds(1), Duration.ofSeconds(20))) {
+				var client = client(run, name, OK, new PodCommands.Result(0, "2", ""));
+				var checks = engine == TrialSpec.Engine.PostgreSQL ? new PostgresRestore(client).check(run, timeout)
+						: new MysqlRestore(client).check(run, timeout);
+				assertEquals(Phase.Passed, checks.getFirst().phase());
+			}
 		}
 		@SuppressWarnings("unchecked")
 		Resource<Namespace> resource = mock(Resource.class);
