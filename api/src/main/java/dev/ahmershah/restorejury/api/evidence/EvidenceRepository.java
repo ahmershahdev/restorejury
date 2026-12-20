@@ -11,6 +11,8 @@ import dev.ahmershah.restorejury.core.RunEvidence;
 import dev.ahmershah.restorejury.core.Phase;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
@@ -20,17 +22,31 @@ public class EvidenceRepository {
 
 	private final JsonMapper json;
 
-	public EvidenceRepository(JdbcClient jdbc, JsonMapper json) {
+	private final TransactionTemplate transactions;
+
+	public EvidenceRepository(JdbcClient jdbc, JsonMapper json, PlatformTransactionManager transactionManager) {
 		this.jdbc = jdbc;
 		this.json = json;
+		this.transactions = new TransactionTemplate(transactionManager);
 	}
 
 	public boolean save(RunEvidence evidence) {
+		return Boolean.TRUE.equals(this.transactions.execute(status -> append(evidence)));
+	}
+
+	private boolean append(RunEvidence evidence) {
 		String payload = this.json.writeValueAsString(evidence);
-		int inserted = this.jdbc.sql("""
-				INSERT INTO run_evidence (run_id, trial_uid, namespace, trial_name, verdict, finished_at, payload)
-				VALUES (:id, :trial, :namespace, :name, :verdict, :finished, CAST(:payload AS jsonb))
+		ChainHead head = this.jdbc
+			.sql("SELECT last_index, last_hash FROM evidence_chain_head WHERE singleton FOR UPDATE")
+			.query((row, number) -> new ChainHead(row.getLong(1), row.getString(2)))
+			.single();
+		Optional<String> inserted = this.jdbc.sql("""
+				INSERT INTO run_evidence (run_id, trial_uid, namespace, trial_name, verdict, finished_at, payload,
+				    chain_index, previous_hash, evidence_hash)
+				VALUES (:id, :trial, :namespace, :name, :verdict, :finished, CAST(:payload AS jsonb),
+				    :position, :previous, restorejury_evidence_hash(:previous, CAST(:payload AS jsonb)))
 				ON CONFLICT (run_id) DO NOTHING
+				RETURNING evidence_hash
 				""")
 			.param("id", evidence.id())
 			.param("trial", evidence.trial().uid())
@@ -39,8 +55,15 @@ public class EvidenceRepository {
 			.param("verdict", evidence.verdict().name())
 			.param("finished", OffsetDateTime.ofInstant(Instant.parse(evidence.finishedAt()), ZoneOffset.UTC))
 			.param("payload", payload)
-			.update();
-		if (inserted == 1) {
+			.param("position", head.index() + 1)
+			.param("previous", head.hash())
+			.query(String.class)
+			.optional();
+		if (inserted.isPresent()) {
+			this.jdbc.sql("UPDATE evidence_chain_head SET last_index = :index, last_hash = :hash WHERE singleton")
+				.param("index", head.index() + 1)
+				.param("hash", inserted.orElseThrow())
+				.update();
 			return true;
 		}
 		boolean identical = this.jdbc
@@ -53,6 +76,9 @@ public class EvidenceRepository {
 			throw new EvidenceConflictException();
 		}
 		return false;
+	}
+
+	private record ChainHead(long index, String hash) {
 	}
 
 	public Optional<RunEvidence> find(UUID id) {
