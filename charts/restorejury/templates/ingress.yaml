@@ -1,0 +1,38 @@
+{{- if .Values.ingress.enabled }}
+{{- if not .Values.api.enabled }}
+{{- fail "Ingress requires the evidence API" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-api
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  tls:
+    - hosts: [{{ .Values.ingress.host | quote }}]
+      secretName: {{ required "Set ingress.tlsSecret to the ingress TLS Secret" .Values.ingress.tlsSecret }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          {{- range list "/" "/favicon.svg" "/robots.txt" "/sitemap.xml" "/llms.txt" "/llms-full.txt" "/session" }}
+          - path: {{ . }}
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $.Release.Name }}-api
+                port:
+                  name: http
+          {{- end }}
+          {{- range list "/dashboard" "/runs" "/assets" "/api/v1" "/oauth2" "/login" "/logout" }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Release.Name }}-api
+                port:
+                  name: http
+          {{- end }}
+{{- end }}
