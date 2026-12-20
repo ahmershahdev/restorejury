@@ -12,6 +12,7 @@ manual, so they are skipped, and nobody can show an auditor when the last one pa
 
 - Tests the database, not only the volume: each trial runs your own SQL checks on the restored data
 - Schedules recurring restore tests with explicit time zones and overlap policies
+- Measures per-phase recovery time and the age of restored data
 - Every trial runs in a throwaway namespace with no network path to production
 - One resource for PostgreSQL and MySQL, whichever tool wrote the dump
 
@@ -31,6 +32,10 @@ The cleanup finalizer removes run workspaces and abandoned staging files, retryi
 Trials can use a five-field cron schedule with an IANA time zone (UTC by default). `Forbid` skips overlapping runs,
 while `Allow` permits separate isolated runs. Missed ticks coalesce into one execution after a restart. A trial without
 a schedule runs once per resource generation. `timeLimitSeconds` bounds the execution and cleanup remains retryable.
+Each completed phase records its elapsed milliseconds. Set `dataAgeQuery` to a read-only query returning a single
+integer Unix timestamp in seconds, such as `SELECT EXTRACT(EPOCH FROM MAX(updated_at))::bigint FROM accounts`
+in PostgreSQL or `SELECT UNIX_TIMESTAMP(MAX(updated_at)) FROM accounts` in MySQL with whole-second timestamps.
+The status records the newest data timestamp and its age at check time. Invalid or future timestamps produce `Error`.
 
 ### Local development
 

@@ -3,6 +3,7 @@ package dev.ahmershah.restorejury.operator.workspace;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -69,17 +70,26 @@ public final class MysqlRestore implements TrialExecution {
 						+ "CREATE USER 'restorejury_check'@'localhost' IDENTIFIED BY ''; "
 						+ "GRANT SELECT ON trial.* TO 'restorejury_check'@'localhost';"));
 		List<CheckResult> results = new ArrayList<>();
-		Duration checkTimeout = timeout.compareTo(Duration.ofSeconds(10)) < 0 ? timeout : Duration.ofSeconds(10);
 		for (SqlCheck check : run.getSpec().trial().checks()) {
 			long start = System.nanoTime();
-			var result = commands.execute(checkTimeout, "mysql", "--no-defaults",
-					"--socket=/var/run/mysqld/mysqld.sock", "--user=restorejury_check", "--skip-password", "--batch",
-					"--raw", "--skip-column-names", "--binary-mode", "--database=trial",
-					"--execute=SET SESSION MAX_EXECUTION_TIME=5000; "
-							+ "START TRANSACTION READ ONLY; /* restorejury check */ " + check.query());
+			var result = query(commands, timeout, check.query());
 			results.add(evaluate(check, result, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)));
 		}
 		return List.copyOf(results);
+	}
+
+	@Override
+	public Instant dataTimestamp(TrialRun run, Duration timeout) throws IOException {
+		return DatabaseWorkspace
+			.readTimestamp(query(this.workspace.commands(run), timeout, run.getSpec().trial().dataAgeQuery()));
+	}
+
+	private static PodCommands.Result query(PodCommands commands, Duration timeout, String sql) throws IOException {
+		Duration checkTimeout = timeout.compareTo(Duration.ofSeconds(10)) < 0 ? timeout : Duration.ofSeconds(10);
+		return commands.execute(checkTimeout, "mysql", "--no-defaults", "--socket=/var/run/mysqld/mysqld.sock",
+				"--user=restorejury_check", "--skip-password", "--batch", "--raw", "--skip-column-names",
+				"--binary-mode", "--database=trial", "--execute=SET SESSION MAX_EXECUTION_TIME=5000; "
+						+ "START TRANSACTION READ ONLY; /* restorejury check */ " + sql);
 	}
 
 	static CheckResult evaluate(SqlCheck check, PodCommands.Result result, long duration) {

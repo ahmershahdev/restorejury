@@ -2,6 +2,7 @@ package dev.ahmershah.restorejury.operator.reconcile;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 import dev.ahmershah.restorejury.core.CheckResult;
@@ -16,6 +17,8 @@ public interface TrialExecution {
 	void restore(TrialRun run, Duration timeout) throws IOException;
 
 	List<CheckResult> check(TrialRun run, Duration timeout) throws IOException;
+
+	Instant dataTimestamp(TrialRun run, Duration timeout) throws IOException;
 
 	boolean cleanup(TrialRun run) throws IOException;
 

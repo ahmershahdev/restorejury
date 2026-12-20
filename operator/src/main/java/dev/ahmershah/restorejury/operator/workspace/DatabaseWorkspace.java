@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.DateTimeException;
 import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -94,6 +96,22 @@ final class DatabaseWorkspace {
 
 	PodCommands commands(TrialRun run) {
 		return new PodCommands(pod(run), this.podName);
+	}
+
+	static Instant readTimestamp(PodCommands.Result result) throws IOException {
+		if (result.code() != 0) {
+			throw new IOException("Data age query failed");
+		}
+		try {
+			Instant timestamp = Instant.ofEpochSecond(Long.parseLong(result.output().strip()));
+			if (timestamp.isBefore(Instant.parse("0001-01-01T00:00:00Z"))) {
+				throw new DateTimeException("Timestamp predates supported date range");
+			}
+			return timestamp;
+		}
+		catch (NumberFormatException | DateTimeException ex) {
+			throw new IOException("Data age query must return one integer Unix timestamp");
+		}
 	}
 
 	private PodResource pod(TrialRun run) {

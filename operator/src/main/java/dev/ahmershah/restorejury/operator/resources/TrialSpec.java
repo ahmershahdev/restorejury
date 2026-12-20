@@ -3,7 +3,8 @@ package dev.ahmershah.restorejury.operator.resources;
 import java.util.List;
 
 public record TrialSpec(BackupSource source, Engine engine, String engineVersion, String schedule,
-		List<SqlCheck> checks, int timeLimitSeconds, String timeZone, ConcurrencyPolicy concurrencyPolicy) {
+		List<SqlCheck> checks, int timeLimitSeconds, String timeZone, ConcurrencyPolicy concurrencyPolicy,
+		String dataAgeQuery) {
 
 	public enum Engine {
 
@@ -32,7 +33,12 @@ public record TrialSpec(BackupSource source, Engine engine, String engineVersion
 
 	public TrialSpec(BackupSource source, Engine engine, String engineVersion, String schedule, List<SqlCheck> checks,
 			int timeLimitSeconds) {
-		this(source, engine, engineVersion, schedule, checks, timeLimitSeconds, null, null);
+		this(source, engine, engineVersion, schedule, checks, timeLimitSeconds, null, null, null);
+	}
+
+	public TrialSpec(BackupSource source, Engine engine, String engineVersion, String schedule, List<SqlCheck> checks,
+			int timeLimitSeconds, String timeZone, ConcurrencyPolicy concurrencyPolicy) {
+		this(source, engine, engineVersion, schedule, checks, timeLimitSeconds, timeZone, concurrencyPolicy, null);
 	}
 
 }
