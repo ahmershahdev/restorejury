@@ -102,10 +102,15 @@ docker restart "$stack-api"
 wait_for http://api:8080/actuator/health
 docker run --rm --network "$stack" -e TEST_READ_TOKEN "$test_image" node -e '
   (async () => {
-    const response = await fetch("http://api:8080/api/v1/trials?limit=1", {
-      headers: {Authorization: "Bearer " + process.env.TEST_READ_TOKEN}
-    });
-    if (!response.ok || (await response.json()).items.length !== 1) throw new Error("Evidence missing after API restart");
-    console.log("Persistent evidence survived API container restart");
+    const headers = {Authorization: "Bearer " + process.env.TEST_READ_TOKEN};
+    const url = "http://api:8080/api/v1/runs?limit=100";
+    const first = await fetch(url, {headers});
+    if (!first.ok) throw new Error("Cannot read evidence after restart");
+    const page = await first.json();
+    const second = await fetch(url + "&cursor=" + encodeURIComponent(page.nextCursor), {headers});
+    if (!second.ok) throw new Error("Cannot read the next evidence page");
+    const ids = new Set([...page.items, ...(await second.json()).items].map(run => run.id));
+    if (ids.size !== 154) throw new Error("Evidence missing after API restart");
+    console.log("All 154 evidence records survived API container restart");
   })().catch(error => {console.error(error.message); process.exit(1);})
 '
