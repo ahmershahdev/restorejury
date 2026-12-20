@@ -39,7 +39,7 @@ Target: 2027-02-14. Results outlive the cluster resources.
 
 Target: 2027-02-28. See at a glance which databases are recoverable.
 
-- [ ] Overview: last verdict, data age and recovery time for each database
+- [x] Overview: last verdict, data age and recovery time for each database
 - [ ] Run page with phases, check results and logs
 - [ ] OIDC sign-in with viewer and operator roles
 - [ ] Webhook and email notifications on a changed verdict

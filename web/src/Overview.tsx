@@ -37,7 +37,9 @@ export function Overview({ token }: { token: string }) {
   return <main id="main" className="overview">
     <div className="page-heading">
       <div>
-        <p className="eyebrow">Workspace / Overview</p>
+        <nav className="eyebrow breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Home</a><span aria-hidden="true"> / </span><span aria-current="page">Overview</span>
+        </nav>
         <h1>Recovery overview<span>.</span></h1>
         <p>Latest completed restore trial for each recorded database.</p>
       </div>
@@ -79,20 +81,20 @@ export function Overview({ token }: { token: string }) {
         filtered.length === 0 ? <p className="empty">
           {status.error && !status.updated ? 'Evidence is unavailable.' : trials.length ? 'No databases match your filters.' : 'No completed trials have been recorded yet.'}
         </p> : (
-          <div className="table-scroll">
-            <table>
-              <thead><tr>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Database measurements, horizontally scrollable">
+            <table role="table">
+              <thead role="rowgroup"><tr role="row">
                 {['Database', 'Engine', 'Last verdict', 'Data age', 'Recovery time', 'Last completed (UTC)'].map(name =>
-                  <th scope="col" key={name}>{name}</th>)}
+                  <th scope="col" role="columnheader" key={name}>{name}</th>)}
               </tr></thead>
-              <tbody>{filtered.map(item => (
-                <tr key={item.trial.uid}>
-                  <th scope="row"><strong>{item.trial.name}</strong><small>{item.trial.namespace}</small></th>
-                  <td>{item.trial.engine} {item.trial.engineVersion}</td>
-                  <td><span className={`verdict ${item.lastVerdict.toLowerCase()}`}><span className="dot" />{item.lastVerdict}</span></td>
-                  <td>{duration(item.dataAge?.seconds ?? null)}</td>
-                  <td>{duration(item.recoveryTimeMillis === null ? null : item.recoveryTimeMillis / 1000)}</td>
-                  <td>{utcDate.format(new Date(item.lastFinishedAt))}</td>
+              <tbody role="rowgroup">{filtered.map(item => (
+                <tr role="row" key={item.trial.uid}>
+                  <th scope="row" role="rowheader"><strong>{item.trial.name}</strong><small>{item.trial.namespace}</small></th>
+                  <td role="cell" data-label="Engine">{item.trial.engine} {item.trial.engineVersion}</td>
+                  <td role="cell" data-label="Last verdict"><span className={`verdict ${item.lastVerdict.toLowerCase()}`}><span className="dot" />{item.lastVerdict}</span></td>
+                  <td role="cell" data-label="Data age">{duration(item.dataAge?.seconds ?? null)}</td>
+                  <td role="cell" data-label="Recovery time">{duration(item.recoveryTimeMillis === null ? null : item.recoveryTimeMillis / 1000)}</td>
+                  <td role="cell" data-label="Last completed (UTC)">{utcDate.format(new Date(item.lastFinishedAt))}</td>
                 </tr>
               ))}</tbody>
             </table>
