@@ -43,6 +43,7 @@ when both are enabled. The SHA-256 in `source.sha256` always covers the stored o
 bounded to 2 GiB and verified again after staging into the isolated workspace.
 CI exercises truncated and wrongly encrypted objects, unavailable engine versions and exhausted database storage.
 The verdict distinguishes invalid backup content (`Failed`) from infrastructure failures (`Error`).
+The API module includes a PostgreSQL evidence schema managed by Flyway and an immutable, idempotent verdict repository.
 
 ### Local development
 
