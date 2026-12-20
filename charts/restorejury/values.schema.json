@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["operator", "api"],
+  "definitions": {
+    "secret": {"type": "string", "maxLength": 253, "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$"},
+    "resources": {
+      "type": "object",
+      "required": ["requests", "limits"],
+      "additionalProperties": false,
+      "properties": {
+        "requests": {"type": "object", "required": ["cpu", "memory"], "additionalProperties": {"type": "string"}},
+        "limits": {"type": "object", "required": ["cpu", "memory"], "additionalProperties": {"type": "string"}}
+      }
+    }
+  },
+  "properties": {
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "replicas", "backupSecretNames", "resources", "stagingSize"],
+      "properties": {
+        "image": {"type": "string", "minLength": 1},
+        "replicas": {"type": "integer", "minimum": 1, "maximum": 3},
+        "backupSecretNames": {"type": "array", "uniqueItems": true, "items": {"allOf": [{"$ref": "#/definitions/secret"}, {"minLength": 1}]}},
+        "evidenceEndpoint": {"type": "string", "pattern": "^(https?://.+)?$"},
+        "evidenceSecret": {"$ref": "#/definitions/secret"},
+        "resources": {"$ref": "#/definitions/resources"},
+        "stagingSize": {"type": "string", "minLength": 1}
+      }
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "image", "existingSecret", "resources"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "image": {"type": "string", "minLength": 1},
+        "existingSecret": {"$ref": "#/definitions/secret"},
+        "resources": {"$ref": "#/definitions/resources"}
+      }
+    }
+  }
+}

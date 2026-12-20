@@ -26,6 +26,20 @@ jobs:
           version: v0.33.0
           node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
       - run: bash scripts/check-crds.sh
+      - name: Validate Helm packaging
+        run: |
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o "$RUNNER_TEMP/helm.tar.gz"
+          echo "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  $RUNNER_TEMP/helm.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP"
+          helm="$RUNNER_TEMP/linux-amd64/helm"
+          "$helm" lint charts/restorejury --set api.existingSecret=fixture
+          "$helm" lint charts/restorejury --set api.enabled=false
+          "$helm" template restorejury charts/restorejury --include-crds --set api.existingSecret=fixture > "$RUNNER_TEMP/chart.yaml"
+          kubectl apply --dry-run=server -f "$RUNNER_TEMP/chart.yaml"
+          python3 -m venv "$RUNNER_TEMP/crd-venv"
+          "$RUNNER_TEMP/crd-venv/bin/pip" install PyYAML==6.0.3
+          "$RUNNER_TEMP/crd-venv/bin/python" scripts/sync-chart-crds.py
+          git diff --exit-code -- charts/restorejury/crds/generated
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'

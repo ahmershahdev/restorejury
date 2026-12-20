@@ -97,6 +97,10 @@ deduplicate using the stable run event ID. `RESTOREJURY_NOTIFY_POLL` controls th
 
 ### Local development
 
+The development Helm chart in `charts/restorejury` installs the operator, CRDs and optional evidence API.
+Set `api.existingSecret` to the API configuration Secret, and list backup and encryption Secrets in
+`operator.backupSecretNames`. Build the Dockerfiles and override the chart image references for local installs.
+
 Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
 `web/`, then run `./mvnw clean verify` (Windows: `mvnw.cmd clean verify`) from the repository root. The API's
 executable JAR includes the production dashboard, served on the same origin at `/`. HTML receives a fresh CSP nonce

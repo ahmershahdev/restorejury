@@ -1,0 +1,27 @@
+operator:
+  image: ghcr.io/ahmershahdev/restorejury-operator:0.1.0-SNAPSHOT
+  replicas: 1
+  backupSecretNames: []
+  evidenceEndpoint: ""
+  evidenceSecret: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+      ephemeral-storage: 1Gi
+    limits:
+      cpu: "2"
+      memory: 1Gi
+      ephemeral-storage: 6Gi
+  stagingSize: 5Gi
+api:
+  enabled: true
+  image: ghcr.io/ahmershahdev/restorejury-api:0.1.0-SNAPSHOT
+  existingSecret: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
