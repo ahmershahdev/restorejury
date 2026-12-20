@@ -43,6 +43,10 @@
                                             <counter>BRANCH</counter>
                                             <minimum>1.00</minimum>
                                         </limit>
+                                        <limit>
+                                            <counter>INSTRUCTION</counter>
+                                            <minimum>1.00</minimum>
+                                        </limit>
                                     </limits>
                                 </rule>
                             </rules>
