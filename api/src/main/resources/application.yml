@@ -6,6 +6,18 @@ management:
   endpoint:
     health:
       show-details: never
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 2
+  mail:
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
 server:
   forward-headers-strategy: none
   servlet:
