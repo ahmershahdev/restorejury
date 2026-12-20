@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { EvidenceReportForm } from './EvidenceReportForm'
 import { IntegrityCheck } from './IntegrityCheck'
+import { Overview } from './Overview'
 import { RunDetail } from './RunDetail'
 import type { RunEvidence, TrialSummary } from './evidence'
 import type { BrowserSession } from './session'
@@ -68,6 +69,24 @@ test('retries a failed evidence request and loads the correct run', async () => 
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
+test('preserves a direct run link through token connection and history navigation', async () => {
+  window.history.replaceState(null, '', '/runs/run')
+  vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(Response.json(path === '/session'
+    ? { ...session, oidcEnabled: false, authenticated: false, role: null }
+    : path.includes('/runs/') ? { ...run, phaseDurationsMillis: {} } : { items: [summary], nextCursor: null }))))
+  render(<App />)
+  fireEvent.change(await screen.findByLabelText('Read token'), { target: { value: 'fixture-token-longer-than-32-characters' } })
+  fireEvent.click(screen.getByRole('button', { name: /Open dashboard/ }))
+  expect(await screen.findByRole('heading', { name: 'accounts.' })).toBeTruthy()
+  expect(window.location.pathname).toBe('/runs/run')
+  expect(within(screen.getByRole('region', { name: 'Run measurements' })).getByText('Unavailable')).toBeTruthy()
+  act(() => {
+    window.history.replaceState(null, '', '/dashboard')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  expect(await screen.findByText('1 of 1 recorded')).toBeTruthy()
+})
+
 test.each([
   [200, { entries: 2, valid: true, headHash: 'hash' }, 'Chain valid'],
   [200, { entries: 2, valid: false, headHash: null }, 'Chain invalid'],
@@ -109,3 +128,61 @@ test.each([[413, 'Choose a shorter date range for this report.'], [503, 'Report 
     expect((await screen.findByRole('alert')).textContent).toBe(message)
   },
 )
+
+test('reports a failed refresh while retaining the last successful inventory', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ items: [summary], nextCursor: null }))
+    .mockRejectedValueOnce(new Error('Connection lost'))
+  vi.stubGlobal('fetch', fetch)
+  render(<Overview token={null} session={null} navigate={vi.fn()} />)
+  expect(await screen.findByText('1 of 1 recorded')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /Refresh/ }))
+  expect((await screen.findByRole('alert')).textContent).toContain('Showing last successful results.')
+  expect(screen.getByRole('link', { name: /accounts/ })).toBeTruthy()
+})
+
+test('displays initial inventory failure and supports recovery', async () => {
+  const fetch = vi.fn().mockRejectedValueOnce('network failure')
+    .mockResolvedValueOnce(Response.json({ items: [{ ...summary, dataAge: null, recoveryTimeMillis: null }], nextCursor: null }))
+  vi.stubGlobal('fetch', fetch)
+  render(<Overview token={null} session={session} navigate={vi.fn()} />)
+  expect(await screen.findByText('Evidence is unavailable.')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe('Unable to load evidence.')
+  fireEvent.click(screen.getByRole('button', { name: /Refresh/ }))
+  expect(await screen.findByText('1 of 1 recorded')).toBeTruthy()
+  expect(screen.getAllByText('Unavailable')).toHaveLength(2)
+})
+
+test('uses generic messages for non-Error failures', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue('network failure'))
+  const integrity = render(<IntegrityCheck session={session} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Verify integrity' }))
+  expect(await screen.findByText('Verification failed.')).toBeTruthy()
+  integrity.unmount()
+  const report = render(<EvidenceReportForm run={run} token={null} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Download report' }))
+  expect(await screen.findByText('Report download failed.')).toBeTruthy()
+  report.unmount()
+  render(<RunDetail id="run" token={null} navigate={vi.fn()} />)
+  expect(await screen.findByText('Unable to load this run.')).toBeTruthy()
+})
+
+test.each([true, false])('cancels stale evidence and report operations on unmount', async succeed => {
+  for (const component of [<Overview token={null} session={null} navigate={vi.fn()} />,
+    <RunDetail id="run" token={null} navigate={vi.fn()} />, <EvidenceReportForm run={run} token={null} />]) {
+    let resolve!: (response: Response) => void
+    let reject!: (reason: Error) => void
+    const pending = new Promise<Response>((accept, decline) => { resolve = accept; reject = decline })
+    const fetch = vi.fn().mockReturnValue(pending)
+    vi.stubGlobal('fetch', fetch)
+    const view = render(component)
+    const button = screen.queryByRole('button', { name: 'Download report' })
+    if (button) fireEvent.click(button)
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    view.unmount()
+    expect(fetch.mock.calls[0][1].signal.aborted).toBe(true)
+    await act(async () => {
+      if (succeed) resolve(Response.json({ items: [], nextCursor: null }))
+      else reject(new Error('aborted'))
+    })
+  }
+})

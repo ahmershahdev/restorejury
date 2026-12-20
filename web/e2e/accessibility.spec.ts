@@ -19,6 +19,23 @@ const summary: TrialSummary = {
   recoveryTimeMillis: 32500, dataAge: run.dataAge,
 }
 
+test('rechecks the session when browser history restores cached evidence', async ({ page }) => {
+  let authenticated = true
+  await page.route('**/session', route => route.fulfill({ json: {
+    oidcEnabled: true, authenticated, name: authenticated ? 'fixture-viewer' : null,
+    role: authenticated ? 'viewer' : null, csrfToken: null, csrfHeader: null,
+  } }))
+  await page.route('**/api/v1/trials?*', route => route.fulfill({ json: { items: [summary], nextCursor: null } }))
+  await page.goto('/dashboard')
+  await expect(page.getByRole('link', { name: 'accounts' })).toBeVisible()
+  authenticated = false
+  const reloaded = page.waitForEvent('load')
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await reloaded
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'accounts' })).toHaveCount(0)
+})
+
 async function fixtures(page: Page, session: BrowserSession) {
   await page.route('**/session', route => route.fulfill({ json: session }))
   await page.route('**/api/v1/trials?*', route => route.fulfill({ json: { items: [summary], nextCursor: null } }))
