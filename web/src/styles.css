@@ -92,7 +92,7 @@ tbody tr:hover { background: #202820; }
 .run-link span { color: var(--accent); margin-left: 8px; }
 .run-link:hover { color: var(--accent); }
 .detail-heading { align-items: center; }
-.detail-heading > .verdict { padding: 14px 20px; border: 1px solid currentColor; border-radius: 8px; }
+.detail-heading > .verdict { align-self: flex-start; padding: 14px 20px; border: 1px solid currentColor; border-radius: 8px; }
 .run-reason { margin: 24px 0 0; color: var(--muted); overflow-wrap: anywhere; }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .detail-panel { padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
@@ -102,7 +102,7 @@ tbody tr:hover { background: #202820; }
 .phase-list, .check-list, .activity-log { list-style: none; margin: 0; padding: 0; }
 .phase-list li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--border); }
 .phase-list li:last-child { border: 0; }
-.phase-dot { background: var(--accent); height: 9px; width: 9px; border-radius: 50%; }
+.phase-dot { background: #adb9ac; height: 9px; width: 9px; border-radius: 50%; }
 .phase-dot.unrecorded { background: #566353; }
 .run-meta { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr; gap: 17px 20px; margin: 0; font-size: 14px; }
 .run-meta dt { color: var(--muted); }

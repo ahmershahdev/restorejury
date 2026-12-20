@@ -27,6 +27,7 @@ test('loads every evidence page and bypasses the browser cache', async () => {
 test('distinguishes unavailable and zero durations', () => {
   expect(duration(null)).toBe('Unavailable')
   expect(duration(0)).toBe('0s')
+  expect(duration(0.042)).toBe('42ms')
   expect(duration(90061)).toBe('1d 1h')
 })
 

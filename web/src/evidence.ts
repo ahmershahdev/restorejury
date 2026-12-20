@@ -56,6 +56,7 @@ export async function fetchTrials(token: string, signal: AbortSignal): Promise<T
 
 export function duration(seconds: number | null): string {
   if (seconds === null) return 'Unavailable'
+  if (seconds > 0 && seconds < 1) return `${Math.round(seconds * 1000)}ms`
   if (seconds < 60) return `${Number(seconds.toFixed(1))}s`
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`
