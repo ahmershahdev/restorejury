@@ -112,6 +112,10 @@ and apply that manifest to the cluster. Grant its `restorejury-operator` service
 backup and encryption Secrets with a namespaced Role and RoleBinding. For evidence and dashboard access,
 install the Helm chart with the API enabled.
 
+The image publishing workflow builds Linux AMD64 and ARM64 images, verifies that both architectures have an
+SPDX SBOM, then signs and verifies the image index digest with Sigstore and the GitHub Actions workload identity.
+The workflow uses GitHub's short-lived registry credentials and accepts release tags matching the Maven version.
+
 Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
 `web/`, then run `./mvnw clean verify` (Windows: `mvnw.cmd clean verify`) from the repository root. The API's
 executable JAR includes the production dashboard, served on the same origin at `/`. HTML receives a fresh CSP nonce
