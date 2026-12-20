@@ -106,7 +106,7 @@ final class DatabaseWorkspace {
 
 	private static Duration remaining(Duration timeout, long started) throws IOException {
 		Duration remaining = timeout.minusNanos(System.nanoTime() - started);
-		if (remaining.isNegative() || remaining.isZero()) {
+		if (remaining.compareTo(Duration.ZERO) <= 0) {
 			throw new IOException("Backup fetch exceeded the trial time limit");
 		}
 		return remaining;

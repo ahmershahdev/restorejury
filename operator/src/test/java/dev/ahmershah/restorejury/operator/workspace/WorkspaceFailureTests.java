@@ -16,12 +16,15 @@ import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import dev.ahmershah.restorejury.operator.resources.TrialSpec;
 import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.api.model.PodList;
+import io.fabric8.kubernetes.api.model.Namespace;
 import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.client.dsl.ContainerResource;
 import io.fabric8.kubernetes.client.dsl.ExecWatch;
 import io.fabric8.kubernetes.client.dsl.MixedOperation;
 import io.fabric8.kubernetes.client.dsl.NonNamespaceOperation;
 import io.fabric8.kubernetes.client.dsl.PodResource;
+import io.fabric8.kubernetes.client.dsl.Resource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -118,6 +121,35 @@ class WorkspaceFailureTests {
 		assertThrows(IOException.class, () -> workspace.stage(run, file, TIMEOUT));
 		when(pod.file(DatabaseWorkspace.BACKUP_PATH).upload(file)).thenReturn(true);
 		assertThrows(IOException.class, () -> workspace.stage(run, file, TIMEOUT));
+		var rejected = client(run, PostgresPod.NAME, new PodCommands.Result(1, "", "unreadable"));
+		when(rejected.pods()
+			.inNamespace(RunWorkspace.namespaceName(run))
+			.withName(PostgresPod.NAME)
+			.file(DatabaseWorkspace.BACKUP_PATH)
+			.upload(file)).thenReturn(true);
+		assertThrows(IOException.class,
+				() -> new DatabaseWorkspace(rejected, PostgresPod.NAME).stage(run, file, TIMEOUT));
+	}
+
+	@Test
+	void capsSqlChecksAtTenSecondsAndPropagatesNonConflictCreateFailures() throws Exception {
+		for (var engine : TrialSpec.Engine.values()) {
+			var run = run(engine, engine == TrialSpec.Engine.PostgreSQL ? "18" : "8.4");
+			var source = run.getSpec().trial().source();
+			run.setSpec(new TrialRun.Spec("trial", "uid", 1,
+					new TrialSpec(source, engine, run.getSpec().trial().engineVersion(), null,
+							List.of(new TrialSpec.SqlCheck("count", "SELECT 2", "2")), 300)));
+			String name = engine == TrialSpec.Engine.PostgreSQL ? PostgresPod.NAME : MysqlPod.NAME;
+			var client = client(run, name, OK, new PodCommands.Result(0, "2", ""));
+			var checks = engine == TrialSpec.Engine.PostgreSQL
+					? new PostgresRestore(client).check(run, Duration.ofSeconds(20))
+					: new MysqlRestore(client).check(run, Duration.ofSeconds(20));
+			assertEquals(Phase.Passed, checks.getFirst().phase());
+		}
+		@SuppressWarnings("unchecked")
+		Resource<Namespace> resource = mock(Resource.class);
+		when(resource.create()).thenThrow(new KubernetesClientException("permission denied", 403, null));
+		assertThrows(KubernetesClientException.class, () -> RunWorkspace.createIfAbsent(resource));
 	}
 
 	@Test

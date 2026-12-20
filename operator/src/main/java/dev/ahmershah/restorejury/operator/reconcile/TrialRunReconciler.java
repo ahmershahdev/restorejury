@@ -60,30 +60,32 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 		if (current == null || current.phase() == null) {
 			return transition(run, Phase.Pending, "Trial queued", null, null, List.of());
 		}
+		return switch (current.phase()) {
+			case Passed, Failed, Error ->
+				needsPublication(current) ? publishFinalized(run, current) : UpdateControl.noUpdate();
+			case Cleaning -> finish(run, current);
+			case Pending, Fetching, Restoring, Checking -> advance(run, current);
+		};
+	}
+
+	private UpdateControl<TrialRun> advance(TrialRun run, Status current) {
 		Phase phase = current.phase();
-		if (phase.isTerminal()) {
-			return needsPublication(current) ? publishFinalized(run, current) : UpdateControl.noUpdate();
-		}
-		if (phase == Phase.Cleaning) {
-			return finish(run, current);
-		}
 		Instant started = current.startedAt() == null ? this.clock.instant() : Instant.parse(current.startedAt());
 		try {
 			TrialExecution selected = this.execution.apply(run);
-			return switch (phase) {
-				case Pending -> transition(run, Phase.Fetching, "Fetching backup", started, null, List.of());
-				case Fetching -> {
-					selected.prepare(run, remaining(run, started));
-					selected.fetch(run, remaining(run, started));
-					yield transition(run, Phase.Restoring, "Restoring backup", started, null, List.of());
-				}
-				case Restoring -> {
-					selected.restore(run, remaining(run, started));
-					yield transition(run, Phase.Checking, "Checking restored data", started, null, List.of());
-				}
-				case Checking -> check(run, selected, started);
-				default -> UpdateControl.noUpdate();
-			};
+			if (phase == Phase.Pending) {
+				return transition(run, Phase.Fetching, "Fetching backup", started, null, List.of());
+			}
+			if (phase == Phase.Fetching) {
+				selected.prepare(run, remaining(run, started));
+				selected.fetch(run, remaining(run, started));
+				return transition(run, Phase.Restoring, "Restoring backup", started, null, List.of());
+			}
+			if (phase == Phase.Restoring) {
+				selected.restore(run, remaining(run, started));
+				return transition(run, Phase.Checking, "Checking restored data", started, null, List.of());
+			}
+			return check(run, selected, started);
 		}
 		catch (BackupIntegrityException | RestoreRejectedException ex) {
 			return transition(run, Phase.Cleaning, ex.getMessage(), started, Phase.Failed, List.of());
@@ -216,7 +218,7 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 		if (previous != null) {
 			durations.putAll(previous.phaseDurationsMillis());
 			events.addAll(previous.events());
-			if (previous.phase() != null && previous.phaseStartedAt() != null && !previous.phase().isTerminal()) {
+			if (previous.phase() != null && previous.phaseStartedAt() != null) {
 				long elapsed = Duration.between(Instant.parse(previous.phaseStartedAt()), now).toMillis();
 				durations.put(previous.phase().name(), Math.max(0, elapsed));
 			}

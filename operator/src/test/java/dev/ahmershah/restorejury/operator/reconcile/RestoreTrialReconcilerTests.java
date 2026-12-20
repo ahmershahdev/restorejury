@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @EnableKubernetesMockClient(crud = true, https = false)
 class RestoreTrialReconcilerTests {
@@ -69,13 +70,84 @@ class RestoreTrialReconcilerTests {
 	@Test
 	void exposesInvalidSchedulesWithoutCreatingAVerdict() {
 		for (RestoreTrial trial : List.of(trial("wrong", "UTC", ConcurrencyPolicy.Forbid),
-				trial("* * * * *", "Invalid/Zone", ConcurrencyPolicy.Forbid))) {
+				trial("* * * * *", "Invalid/Zone", ConcurrencyPolicy.Forbid),
+				trial("0 0 31 2 *", "UTC", ConcurrencyPolicy.Forbid))) {
 			reconcile(trial, "2026-12-20T04:00:00Z");
 			assertNotNull(trial.getStatus().scheduleError());
 			assertNull(trial.getStatus().lastPhase());
 			assertNull(trial.getStatus().nextScheduledAt());
 		}
 		assertEquals(0, runs().size());
+	}
+
+	@Test
+	void defersNewGenerationUntilPriorOneShotRunFinishesAndRetainsTerminalStatus() {
+		var trial = trial(null, "UTC", ConcurrencyPolicy.Forbid);
+		reconcile(trial, "2026-12-20T04:00:00Z");
+		String first = trial.getStatus().lastRunName();
+		assertEquals(Phase.Pending, trial.getStatus().lastPhase());
+		trial.getMetadata().setGeneration(2L);
+		reconcile(trial, "2026-12-20T04:00:01Z");
+		assertEquals(first, trial.getStatus().lastRunName());
+		assertEquals(1, runs().size());
+		var completed = runs().getFirst();
+		completed.setStatus(new TrialRun.Status(Phase.Error, "complete", null, null));
+		this.client.resource(completed).updateStatus();
+		reconcile(trial, "2026-12-20T04:00:02Z");
+		assertEquals(2, runs().size());
+		var second = this.client.resources(TrialRun.class)
+			.inNamespace("default")
+			.withName(trial.getStatus().lastRunName())
+			.require();
+		second.setStatus(new TrialRun.Status(Phase.Passed, "complete", null, null));
+		this.client.resource(second).updateStatus();
+		reconcile(trial, "2026-12-20T04:00:03Z");
+		var status = trial.getStatus();
+		assertEquals(Phase.Passed, status.lastPhase());
+		this.client.resource(second).delete();
+		reconcile(trial, "2026-12-20T04:00:04Z");
+		assertEquals(status, trial.getStatus());
+		assertEquals(1, runs().size());
+	}
+
+	@Test
+	void preservesOnlyTerminalVerdictsOfMissingScheduledRuns() {
+		var trial = trial("* * * * *", "UTC", ConcurrencyPolicy.Forbid);
+		for (Phase phase : new Phase[] { null, Phase.Fetching, Phase.Passed }) {
+			trial.setStatus(new RestoreTrial.Status("missing", phase, 1L));
+			reconcile(trial, "2026-12-20T04:00:30Z");
+			assertEquals(phase == Phase.Passed ? Phase.Passed : null, trial.getStatus().lastPhase());
+			assertEquals("2026-12-20T04:01:00Z", trial.getStatus().nextScheduledAt());
+		}
+	}
+
+	@Test
+	void rejectsExistingRunWithDifferentTrialSnapshotOrOwner() {
+		var trial = trial(null, "UTC", ConcurrencyPolicy.Allow);
+		reconcile(trial, "2026-12-20T04:00:00Z");
+		var resource = this.client.resources(TrialRun.class)
+			.inNamespace("default")
+			.withName(trial.getStatus().lastRunName());
+		var original = resource.require();
+		var spec = original.getSpec();
+		for (var incorrect : List.of(new TrialRun.Spec(spec.trialName(), "different-uid", 1, spec.trial()),
+				new TrialRun.Spec(spec.trialName(), spec.trialUid(), 2, spec.trial()),
+				new TrialRun.Spec("different-trial", spec.trialUid(), 1, spec.trial()),
+				new TrialRun.Spec(spec.trialName(), spec.trialUid(), 1,
+						trial("* * * * *", "UTC", ConcurrencyPolicy.Allow).getSpec()))) {
+			resource.edit(run -> {
+				run.setSpec(incorrect);
+				return run;
+			});
+			assertThrows(IllegalStateException.class, () -> reconcile(trial, "2026-12-20T04:00:01Z"));
+		}
+		resource.edit(run -> {
+			run.setSpec(spec);
+			run.getMetadata().getOwnerReferences().getFirst().setController(false);
+			return run;
+		});
+		assertThrows(IllegalStateException.class, () -> reconcile(trial, "2026-12-20T04:00:01Z"));
+		assertEquals(1, runs().size());
 	}
 
 	private void reconcile(RestoreTrial trial, String instant) {

@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ResourceTests {
 
@@ -53,6 +54,12 @@ class ResourceTests {
 		assertEquals(Map.of(), status.phaseDurationsMillis());
 		assertEquals(List.of(), status.events());
 		assertFalse(status.evidencePublished());
+		assertEquals(List.of(), new TrialRun.Status(Phase.Passed, "fixture", null, null, Phase.Passed, null, null,
+				Map.of(), null, true, null)
+			.events());
+		assertTrue(
+				new TrialRun.Status(Phase.Passed, "fixture", null, null, Phase.Passed, null, null, Map.of(), null, true)
+					.evidencePublished());
 		assertNull(new TrialRun.Status(null, "fixture", null, null).verdict());
 		assertNull(new TrialRun.Status(Phase.Fetching, "fixture", null, null).verdict());
 		var defaults = new TrialSpec(this.trialSpec.source(), TrialSpec.Engine.MySQL, "8.4", null, null, 300);

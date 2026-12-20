@@ -179,6 +179,42 @@ class TrialRunReconcilerTests {
 		assertEquals(1, published.size());
 	}
 
+	@Test
+	void recoversLegacyStatusAndKeepsFinalizerOnCleanupException() {
+		TrialRun run = run();
+		run.setStatus(new TrialRun.Status(null, "legacy", null, null));
+		reconcile(run, Phase.Pending);
+		run.setStatus(new TrialRun.Status(Phase.Fetching, "fetching", null, null));
+		reconcile(run, Phase.Restoring);
+		run.setStatus(new TrialRun.Status(Phase.Cleaning, "interrupted", null, null));
+		this.execution.cleanupFailure = true;
+		assertTrue(this.reconciler.reconcile(run, null).isNoUpdate());
+		assertFalse(this.reconciler.cleanup(run, null).isRemoveFinalizer());
+		this.execution.cleanupFailure = false;
+		reconcile(run, Phase.Error);
+		assertEquals(Phase.Error, run.getStatus().verdict());
+	}
+
+	@Test
+	void rejectsWorkAtExactDeadlineAndPublishesLegacyTerminalEvidence() {
+		TrialRun expired = run();
+		expired.setStatus(
+				new TrialRun.Status(Phase.Fetching, "fetching", CLOCK.instant().minusSeconds(300).toString(), null));
+		reconcile(expired, Phase.Cleaning);
+		assertEquals(Phase.Error, expired.getStatus().verdict());
+		assertTrue(this.execution.actions.isEmpty());
+		TrialRun finished = run();
+		finished.setStatus(new TrialRun.Status(Phase.Passed, "legacy", CLOCK.instant().toString(),
+				CLOCK.instant().toString(), null, this.execution.checks, null, Map.of(),
+				new TrialRun.DataAge(CLOCK.instant().toString(), 0)));
+		List<RunEvidence> published = new ArrayList<>();
+		var reconciler = new TrialRunReconciler(ignored -> this.execution, CLOCK, published::add);
+		assertTrue(reconciler.reconcile(finished, null).isPatchStatus());
+		assertEquals(Phase.Passed, published.getFirst().verdict());
+		assertEquals(0, published.getFirst().dataAge().seconds());
+		assertTrue(reconciler.cleanup(run(), null).isRemoveFinalizer());
+	}
+
 	private TrialRun run() {
 		var trial = new TrialSpec(null, TrialSpec.Engine.PostgreSQL, "18", null, List.of(), 300);
 		TrialRun run = new TrialRun();
@@ -203,6 +239,8 @@ class TrialRunReconcilerTests {
 		private IOException failure;
 
 		private boolean cleanupReady = true;
+
+		private boolean cleanupFailure;
 
 		private Instant newest = CLOCK.instant().minusSeconds(60);
 
@@ -236,8 +274,11 @@ class TrialRunReconcilerTests {
 		}
 
 		@Override
-		public boolean cleanup(TrialRun run) {
+		public boolean cleanup(TrialRun run) throws IOException {
 			this.actions.add("cleanup");
+			if (this.cleanupFailure) {
+				throw new IOException("Cluster unavailable");
+			}
 			return this.cleanupReady;
 		}
 

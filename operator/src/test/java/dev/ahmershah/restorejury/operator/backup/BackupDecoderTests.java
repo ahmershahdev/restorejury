@@ -1,9 +1,11 @@
 package dev.ahmershah.restorejury.operator.backup;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.security.GeneralSecurityException;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -24,6 +26,12 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 class BackupDecoderTests {
 
@@ -97,6 +105,38 @@ class BackupDecoderTests {
 		assertThrows(IOException.class,
 				() -> BackupDecoder.decode(raw, source(Compression.Gzip, null), null, 1024, Duration.ZERO));
 		assertFalse(Files.exists(this.directory.resolve("decoded.dump")));
+	}
+
+	@Test
+	void classifiesDecryptionInitializationFailureAsBackupIntegrityError() throws Exception {
+		var raw = Files.write(this.directory.resolve("backup.dump"), new byte[16]);
+		var configuration = StreamingAeadConfig2026.get();
+		var handle = mock(KeysetHandle.class);
+		var aead = mock(StreamingAead.class);
+		when(handle.getPrimitive(configuration, StreamingAead.class)).thenReturn(aead);
+		when(aead.newDecryptingStream(any(InputStream.class), any(byte[].class)))
+			.thenThrow(new GeneralSecurityException("fixture"));
+		try (var parser = mockStatic(TinkJsonProtoKeysetFormat.class)) {
+			parser.when(() -> TinkJsonProtoKeysetFormat.parseKeyset(eq("fixture"), any(), any())).thenReturn(handle);
+			assertThrows(BackupIntegrityException.class,
+					() -> BackupDecoder.decode(raw, source(Compression.None, "keyset"), "fixture", 1024, TIMEOUT));
+		}
+	}
+
+	@Test
+	void retainsOriginalDecodeFailureWhenPartialFileCleanupFails() throws Exception {
+		Path raw = this.directory.resolve("backup.dump");
+		Path target = raw.resolveSibling("decoded.dump");
+		try (var gzip = new GZIPOutputStream(Files.newOutputStream(raw))) {
+			gzip.write(new byte[128]);
+		}
+		try (var files = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+			files.when(() -> Files.deleteIfExists(target)).thenThrow(new IOException("cleanup unavailable"));
+			var failure = assertThrows(IOException.class,
+					() -> BackupDecoder.decode(raw, source(Compression.Gzip, null), null, 0, TIMEOUT));
+			assertEquals("Decoded backup exceeds workspace storage or time limit", failure.getMessage());
+			assertEquals("cleanup unavailable", failure.getSuppressed()[0].getMessage());
+		}
 	}
 
 	private static BackupSource source(Compression compression, String key) {
