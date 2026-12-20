@@ -65,4 +65,10 @@ public record RunEvidence(UUID id, Trial trial, String runName, Phase verdict, S
 
 	}
 
+	public static Long recoveryTimeMillis(RunEvidence evidence) {
+		var durations = evidence.phaseDurationsMillis();
+		return durations.containsKey("Restoring") ? durations.getOrDefault("Fetching", 0L) + durations.get("Restoring")
+				+ durations.getOrDefault("Checking", 0L) : null;
+	}
+
 }

@@ -84,6 +84,8 @@ jobs:
         with:
           globs: ""
       - uses: docker://rhysd/actionlint:1.7.12
+      - run: docker run --rm -v "$GITHUB_WORKSPACE/monitoring:/rules:ro" --entrypoint /bin/promtool prom/prometheus:v3.17.0 check rules /rules/restorejury.rules.yml
+      - run: docker run --rm -v "$GITHUB_WORKSPACE/monitoring:/rules:ro" --workdir /rules --entrypoint /bin/promtool prom/prometheus:v3.17.0 test rules /rules/restorejury.rules.test.yml
 
   pr-rules:
     if: github.event_name == 'pull_request'

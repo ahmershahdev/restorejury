@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import dev.ahmershah.restorejury.api.security.SecurityConfiguration;
+import dev.ahmershah.restorejury.api.metrics.EvidenceMetrics;
 import dev.ahmershah.restorejury.core.Phase;
 import dev.ahmershah.restorejury.core.RunEvidence;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,9 @@ class EvidenceIngestionTests {
 
 	@Autowired
 	EvidenceVerifier verifier;
+
+	@Autowired
+	EvidenceMetrics metrics;
 
 	@Autowired
 	JsonMapper json;
@@ -153,6 +157,28 @@ class EvidenceIngestionTests {
 		for (String path : List.of("/api/v1/trials:", "/api/v1/runs:", "/api/v1/verdicts:", "/internal/v1/evidence:")) {
 			assertTrue(response.body().contains(path));
 		}
+	}
+
+	@Test
+	void exposesAuthenticatedPrometheusMetrics() throws Exception {
+		String uid = UUID.randomUUID().toString();
+		var trial = new RunEvidence.Trial(uid, "default", "scheduled", 1, "PostgreSQL", "18", "* * * * *", "UTC", 60);
+		this.repository.save(new RunEvidence(UUID.randomUUID(), trial, "run-metrics", Phase.Failed, "fixture", null,
+				"2020-01-01T00:00:00Z", List.of(), Map.of("Restoring", 1000L),
+				new RunEvidence.DataAge("2019-12-31T00:00:00Z", 86400)));
+		this.metrics.refresh();
+		assertEquals(401, get("/actuator/prometheus", null).statusCode());
+		assertEquals(401, get("/actuator/prometheus", TOKEN).statusCode());
+		var response = get("/actuator/prometheus", READ_TOKEN);
+		assertEquals(200, response.statusCode());
+		assertTrue(response.body()
+			.lines()
+			.anyMatch(line -> line.startsWith("restorejury_trial_overdue{") && line.contains(uid)
+					&& line.endsWith(" 1.0")));
+		assertTrue(response.body().contains("restorejury_trial_last_verdict"));
+		assertTrue(response.body().contains("restorejury_trial_data_age_seconds"));
+		assertTrue(response.body().contains("restorejury_trial_recovery_duration_seconds"));
+		assertEquals(200, get("/actuator/health", null).statusCode());
 	}
 
 	private int post(String body, String token) throws IOException, InterruptedException {

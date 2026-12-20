@@ -1,0 +1,32 @@
+rule_files:
+  - restorejury.rules.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'restorejury_trial_last_verdict{namespace="default",trial="accounts",trial_uid="fixture",verdict="Failed"}'
+        values: '1 1 1'
+      - series: 'restorejury_trial_overdue{namespace="default",trial="accounts",trial_uid="fixture"}'
+        values: '0 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: RestoreJuryTrialFailed
+        exp_alerts:
+          - exp_labels:
+              namespace: default
+              trial: accounts
+              trial_uid: fixture
+              verdict: Failed
+              severity: critical
+            exp_annotations:
+              summary: Restore trial default/accounts failed
+      - eval_time: 2m
+        alertname: RestoreJuryTrialOverdue
+        exp_alerts:
+          - exp_labels:
+              namespace: default
+              trial: accounts
+              trial_uid: fixture
+              severity: warning
+            exp_annotations:
+              summary: Restore trial default/accounts is overdue

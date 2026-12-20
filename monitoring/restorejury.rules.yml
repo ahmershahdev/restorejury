@@ -1,0 +1,38 @@
+groups:
+  - name: restorejury
+    rules:
+      - alert: RestoreJuryTrialFailed
+        expr: restorejury_trial_last_verdict{verdict="Failed"} == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Restore trial {{ $labels.namespace }}/{{ $labels.trial }} failed'
+      - alert: RestoreJuryTrialExecutionError
+        expr: restorejury_trial_last_verdict{verdict="Error"} == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Restore trial {{ $labels.namespace }}/{{ $labels.trial }} could not complete'
+      - alert: RestoreJuryTrialOverdue
+        expr: restorejury_trial_overdue == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Restore trial {{ $labels.namespace }}/{{ $labels.trial }} is overdue'
+      - alert: RestoreJuryMetricsStale
+        expr: restorejury_metrics_refresh_success == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'RestoreJury could not refresh evidence metrics'
+      - alert: RestoreJuryUnavailable
+        expr: up{job="restorejury"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'RestoreJury metrics are unavailable'
