@@ -1,5 +1,5 @@
 operator:
-  image: ghcr.io/ahmershahdev/restorejury-operator:1.0.0
+  image: ghcr.io/ahmershahdev/restorejury-operator@sha256:bc01065910678b4eef19b72556121e198e4fba42cee2001fa5369aa7a7bd07f9
   replicas: 1
   backupSecretNames: []
   evidenceEndpoint: ""
@@ -16,7 +16,7 @@ operator:
   stagingSize: 5Gi
 api:
   enabled: true
-  image: ghcr.io/ahmershahdev/restorejury-api:1.0.0
+  image: ghcr.io/ahmershahdev/restorejury-api@sha256:f43fe991bfa39a6721e532f49ac9c5e5607be6b2769734a38184f73799069266
   existingSecret: ""
   resources:
     requests:
