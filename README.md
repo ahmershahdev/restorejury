@@ -87,6 +87,13 @@ traffic and enforce per-client limits at the trusted ingress.
 
 Changed verdicts for the latest completed database trial can be recorded in a transactional notification queue.
 The queue preserves per-database ordering and uses expiring delivery leases so retries survive process restarts.
+Configure `RESTOREJURY_NOTIFY_WEBHOOK` with an HTTPS destination and `RESTOREJURY_NOTIFY_WEBHOOK_SECRET` with a
+high-entropy shared secret (at least 32 bytes). Webhooks contain JSON evidence metadata with
+`X-RestoreJury-Event-Id` and an HMAC-SHA256 of the raw body in `X-RestoreJury-Signature` (`sha256=<hex>`).
+For email, set `RESTOREJURY_NOTIFY_EMAIL` to the recipient and `RESTOREJURY_NOTIFY_EMAIL_FROM` to the sender, and
+configure Spring Boot's SMTP host, port, authentication and credentials. SMTP requires STARTTLS by default.
+The dispatcher retries failed deliveries with exponential backoff. Delivery is at-least-once; webhook receivers can
+deduplicate using the stable run event ID. `RESTOREJURY_NOTIFY_POLL` controls the queue polling interval (default `5s`).
 
 ### Local development
 
