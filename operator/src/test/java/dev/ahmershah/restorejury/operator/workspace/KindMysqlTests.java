@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "RESTOREJURY_KIND_TEST", matches = "true")
 class KindMysqlTests {
 
-	private static final Duration TIMEOUT = Duration.ofMinutes(3);
+	private static final Duration TIMEOUT = Duration.ofMinutes(2);
 
 	@TempDir
 	Path directory;
@@ -60,6 +60,26 @@ class KindMysqlTests {
 						"--database=trial", "--execute=SELECT id FROM accounts");
 				assertEquals(0, result.code());
 				assertEquals("7", result.output().strip());
+			}
+			catch (Exception | AssertionError failure) {
+				var resource = client.pods().inNamespace(RunWorkspace.namespaceName(run)).withName(MysqlPod.NAME);
+				var pod = resource.get();
+				if (pod != null) {
+					System.err.println(pod.getStatus());
+					try {
+						System.err.println(resource.getLog());
+					}
+					catch (RuntimeException logFailure) {
+						failure.addSuppressed(logFailure);
+					}
+				}
+				client.v1()
+					.events()
+					.inNamespace(RunWorkspace.namespaceName(run))
+					.list()
+					.getItems()
+					.forEach(event -> System.err.println(event.getReason() + ": " + event.getMessage()));
+				throw failure;
 			}
 			finally {
 				restore.cleanup(run);

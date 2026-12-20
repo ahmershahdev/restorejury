@@ -36,7 +36,21 @@ final class DatabaseWorkspace {
 		if (!run.getMetadata().getUid().equals(pod.getMetadata().getLabels().get(RunWorkspace.RUN_UID))) {
 			throw new IllegalStateException("Database pod is not owned by this run");
 		}
-		pod(run).waitUntilReady(timeout.toMillis(), TimeUnit.MILLISECONDS);
+		PodResource resource = pod(run);
+		resource
+			.waitUntilCondition(
+					candidate -> candidate != null && candidate.getStatus() != null
+							&& (candidate.getStatus()
+								.getConditions()
+								.stream()
+								.anyMatch(condition -> "Ready".equals(condition.getType())
+										&& "True".equals(condition.getStatus()))
+									|| "Failed".equals(candidate.getStatus().getPhase())
+									|| "Succeeded".equals(candidate.getStatus().getPhase())),
+					timeout.toMillis(), TimeUnit.MILLISECONDS);
+		if (!resource.isReady()) {
+			throw new IllegalStateException("Database pod terminated before readiness");
+		}
 	}
 
 	void fetch(TrialRun run, Duration timeout) throws IOException {
