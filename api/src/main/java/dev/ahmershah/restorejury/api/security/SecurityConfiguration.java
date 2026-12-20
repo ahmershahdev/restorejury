@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -19,6 +20,8 @@ import org.springframework.security.oauth2.core.DefaultOAuth2AuthenticatedPrinci
 import org.springframework.security.oauth2.server.resource.introspection.BadOpaqueTokenException;
 import org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -48,11 +51,15 @@ public class SecurityConfiguration {
 	@Bean
 	@Order(2)
 	SecurityFilterChain readers(HttpSecurity http, @Value("${restorejury.read.token:}") String token,
-			@Value("${restorejury.ingest.token}") String ingestionToken) throws Exception {
+			@Value("${restorejury.ingest.token}") String ingestionToken, OidcAccess oidc) throws Exception {
 		if (!token.isEmpty() && (!token.matches("[A-Za-z0-9._~+/-]{32,}={0,2}") || token.equals(ingestionToken))) {
 			throw new IllegalArgumentException("Configure a distinct high-entropy read token");
 		}
-		return http.securityMatcher("/api/v1/**", "/actuator/prometheus")
+		var api = PathPatternRequestMatcher.withDefaults().matcher("/api/v1/**");
+		var prometheus = PathPatternRequestMatcher.withDefaults().matcher("/actuator/prometheus");
+		return http
+			.securityMatcher(request -> prometheus.matches(request)
+					|| (api.matches(request) && (!oidc.enabled() || request.getHeader("Authorization") != null)))
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(
 					authorize -> authorize.requestMatchers(HttpMethod.GET, "/api/v1/**", "/actuator/prometheus")
@@ -66,9 +73,22 @@ public class SecurityConfiguration {
 
 	@Bean
 	@Order(3)
-	SecurityFilterChain fallback(HttpSecurity http) throws Exception {
-		return http
-			.authorizeHttpRequests(authorize -> authorize.dispatcherTypeMatchers(DispatcherType.ERROR)
+	SecurityFilterChain fallback(HttpSecurity http, OidcAccess oidc) throws Exception {
+		if (oidc.enabled()) {
+			http.oauth2Login(login -> login.loginPage("/")
+				.defaultSuccessUrl("/dashboard", true)
+				.failureUrl("/?signin=failed")
+				.userInfoEndpoint(user -> user.userAuthoritiesMapper(oidc.roles())))
+				.exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
+						new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+						PathPatternRequestMatcher.withDefaults().matcher("/api/v1/**")))
+				.logout(logout -> logout.deleteCookies("JSESSIONID")
+					.logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)));
+		}
+		return http.authorizeHttpRequests(authorize -> {
+			authorize.dispatcherTypeMatchers(DispatcherType.ERROR)
+				.permitAll()
+				.requestMatchers(HttpMethod.GET, "/session")
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/", "/dashboard", "/runs/*", "/assets/**", "/favicon.svg",
 						"/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt")
@@ -77,10 +97,15 @@ public class SecurityConfiguration {
 						"/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt")
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/actuator/health")
-				.permitAll()
-				.anyRequest()
-				.denyAll())
-			.build();
+				.permitAll();
+			if (oidc.enabled()) {
+				authorize.requestMatchers("/oauth2/authorization/restorejury", "/login/oauth2/code/restorejury")
+					.permitAll()
+					.requestMatchers(HttpMethod.GET, "/api/v1/**")
+					.hasAnyRole("VIEWER", "OPERATOR");
+			}
+			authorize.anyRequest().denyAll();
+		}).build();
 	}
 
 	private static OpaqueTokenIntrospector introspector(String token, String subject, String authority) {

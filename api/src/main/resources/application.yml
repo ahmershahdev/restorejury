@@ -6,3 +6,11 @@ management:
   endpoint:
     health:
       show-details: never
+server:
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        secure: ${RESTOREJURY_COOKIE_SECURE:true}
+        same-site: lax
