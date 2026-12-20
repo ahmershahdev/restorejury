@@ -103,6 +103,38 @@ paths:
             application/yaml:
               schema: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/reports/{uid}:
+    get:
+      operationId: getEvidenceReport
+      summary: Export evidence for one database over an inclusive UTC date range
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema: {type: string, maxLength: 128}
+        - name: from
+          in: query
+          required: true
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          required: true
+          schema: {type: string, format: date}
+        - name: format
+          in: query
+          schema: {type: string, enum: [json, html], default: json}
+      responses:
+        '200':
+          description: Evidence and global chain verification in a consistent snapshot
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvidenceReport'}
+            text/html:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {description: Date range exceeds 500 runs or 8 MiB of evidence}
   /internal/v1/evidence:
     post:
       operationId: publishEvidence
@@ -244,3 +276,32 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/VerdictSummary'}}
         nextCursor: {type: [string, 'null']}
+    EvidenceReport:
+      type: object
+      required: [trial, from, to, generatedAt, passed, failed, errors, chain, entries]
+      properties:
+        trial: {$ref: '#/components/schemas/Trial'}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        generatedAt: {type: string, format: date-time}
+        passed: {type: integer, minimum: 0}
+        failed: {type: integer, minimum: 0}
+        errors: {type: integer, minimum: 0}
+        chain:
+          type: object
+          required: [entries, valid, headHash]
+          properties:
+            entries: {type: integer, minimum: 0}
+            valid: {type: boolean}
+            headHash: {type: [string, 'null']}
+        entries:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [evidence, chainIndex, previousHash, evidenceHash]
+            properties:
+              evidence: {$ref: '#/components/schemas/RunEvidence'}
+              chainIndex: {type: integer, minimum: 1}
+              previousHash: {type: string}
+              evidenceHash: {type: string}

@@ -62,6 +62,10 @@ Prometheus metrics are exposed at `/actuator/prometheus` using the read token, w
 `RESTOREJURY_METRICS_REFRESH` interval (default `30s`). Load [the alert rules](monitoring/restorejury.rules.yml) and
 name the scrape job `restorejury`. Recorded scheduled trials become overdue when the next cron occurrence after
 their latest completed run plus its time limit has elapsed.
+Download an evidence report at `/api/v1/reports/{uid}?from=2026-12-01&to=2026-12-31&format=json` or use
+`format=html` for a printable report. Dates are inclusive in UTC. Reports include the full matching evidence,
+verdict totals and global chain verification from a consistent database snapshot. Use a shorter range when the
+report exceeds 500 runs or 8 MiB of evidence.
 
 ### Local development
 

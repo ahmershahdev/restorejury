@@ -33,7 +33,7 @@ Target: 2027-02-14. Results outlive the cluster resources.
 - [x] REST API for trials, runs and verdicts with keyset pagination and an OpenAPI document
 - [x] Hash chain over verdicts with a verify command and a tamper test
 - [x] Prometheus metrics and alert rules for failed and overdue trials
-- [ ] Evidence report per database and date range, as JSON and printable HTML
+- [x] Evidence report per database and date range, as JSON and printable HTML
 
 ## M4 Dashboard and notifications
 
