@@ -2,7 +2,6 @@ import argparse
 import base64
 import json
 import re
-import subprocess
 from pathlib import Path
 
 import yaml
@@ -45,16 +44,12 @@ def owned_crd(crd, resources):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--helm", default="helm")
+    parser.add_argument("manifest", type=Path)
     parser.add_argument("--version", default="0.1.0")
-    parser.add_argument("--image", default="ghcr.io/ahmershahdev/restorejury-operator:0.1.0-SNAPSHOT")
     args = parser.parse_args()
-    rendered = subprocess.check_output([
-        args.helm, "template", "restorejury", str(ROOT / "charts/restorejury"),
-        "--set", "api.enabled=false", "--set", f"operator.image={args.image}", "--include-crds"
-    ], text=True, encoding="utf-8")
-    objects = [obj for obj in yaml.safe_load_all(rendered) if obj]
+    objects = [obj for obj in yaml.safe_load_all(args.manifest.read_text(encoding="utf-8")) if obj]
     deployment = next(obj for obj in objects if obj["kind"] == "Deployment")
+    image = deployment["spec"]["template"]["spec"]["containers"][0]["image"]
     role = next(obj for obj in objects if obj["kind"] == "Role")
     cluster_rules = [rule for obj in objects if obj["kind"] == "ClusterRole" for rule in obj["rules"]]
     account = deployment["spec"]["template"]["spec"]["serviceAccountName"]
@@ -76,7 +71,7 @@ def main():
                 "alm-examples": json.dumps(examples),
                 "capabilities": "Basic Install",
                 "categories": "Database, Monitoring",
-                "containerImage": args.image,
+                "containerImage": image,
                 "description": "Scheduled PostgreSQL and MySQL backup restore verification",
                 "repository": REPO,
                 "support": "RestoreJury",
@@ -105,7 +100,7 @@ def main():
                 },
             },
             "customresourcedefinitions": {"owned": [owned_crd(crd, resources) for crd in crds]},
-            "relatedImages": [{"name": "operator", "image": args.image}],
+            "relatedImages": [{"name": "operator", "image": image}],
         },
     }
     write_yaml(BUNDLE / "manifests/restorejury.clusterserviceversion.yaml", csv)
@@ -124,7 +119,7 @@ def main():
         "kind": "Configuration",
         "metadata": {"name": "config"},
         "stages": [{"parallel": True, "tests": [
-            {"image": "quay.io/operator-framework/scorecard-test:v1.42.3",
+            {"image": "quay.io/operator-framework/scorecard-test:v1.42.3@sha256:2370b520e3ca95b25544191d618b8b7fbe5a7c438ed84f729351847aee0ca6ea",
              "entrypoint": ["scorecard-test", test],
              "labels": {"suite": "basic" if test.startswith("basic") else "olm", "test": test + "-test"}}
             for test in tests

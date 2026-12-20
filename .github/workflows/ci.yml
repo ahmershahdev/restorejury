@@ -125,7 +125,8 @@ jobs:
           tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP"
           python3 -m venv "$RUNNER_TEMP/bundle-venv"
           "$RUNNER_TEMP/bundle-venv/bin/pip" install PyYAML==6.0.3
-          "$RUNNER_TEMP/bundle-venv/bin/python" scripts/generate-bundle.py --helm "$RUNNER_TEMP/linux-amd64/helm"
+          "$RUNNER_TEMP/linux-amd64/helm" template restorejury charts/restorejury --set api.enabled=false --include-crds > "$RUNNER_TEMP/bundle.yaml"
+          "$RUNNER_TEMP/bundle-venv/bin/python" scripts/generate-bundle.py "$RUNNER_TEMP/bundle.yaml"
           git diff --exit-code -- bundle/generated
           "$RUNNER_TEMP/operator-sdk" bundle validate bundle/generated
           "$RUNNER_TEMP/operator-sdk" scorecard bundle/generated --wait-time 300s
