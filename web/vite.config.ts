@@ -7,6 +7,6 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     html: { cspNonce: '__RESTOREJURY_NONCE__' },
     build: { assetsInlineLimit: 0 },
-    server: { proxy: target ? { '/api': { target, changeOrigin: true } } : undefined },
+    server: { proxy: target ? { '/api': target, '/session': target, '/oauth2': target, '/login': target, '/logout': target } : undefined },
   }
 })

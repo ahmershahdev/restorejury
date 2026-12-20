@@ -6,4 +6,7 @@ Disallow: /api/
 Disallow: /internal/
 Disallow: /actuator/
 Disallow: /oauth2/
+Disallow: /login/
+Disallow: /session
+Disallow: /logout
 Sitemap: https://restorejury.ahmershah.dev/sitemap.xml
