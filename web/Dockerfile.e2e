@@ -1,7 +1,9 @@
 FROM mcr.microsoft.com/playwright:v1.66.1-noble
 WORKDIR /work
-COPY package.json package-lock.json ./
+RUN chown pwuser:pwuser /work
+COPY --chown=pwuser:pwuser package.json package-lock.json ./
+USER pwuser
 RUN npm ci --ignore-scripts
-COPY playwright.production.config.ts ./
-COPY production/ ./production/
+COPY --chown=pwuser:pwuser playwright.production.config.ts ./
+COPY --chown=pwuser:pwuser production/ ./production/
 CMD ["npm", "exec", "playwright", "test", "--", "--config", "playwright.production.config.ts"]
