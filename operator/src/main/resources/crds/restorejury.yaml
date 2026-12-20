@@ -63,6 +63,14 @@ items:
                           type: string
                           maxLength: 253
                           pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
+                        compression:
+                          type: string
+                          enum: [None, Gzip]
+                          default: None
+                        encryptionSecret:
+                          type: string
+                          maxLength: 253
+                          pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
                     engine:
                       type: string
                       enum: [PostgreSQL, MySQL]

@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import dev.ahmershah.restorejury.operator.backup.BackupDecoder;
 import dev.ahmershah.restorejury.operator.backup.S3BackupFetcher;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import io.fabric8.kubernetes.api.model.Pod;
@@ -22,6 +23,8 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 final class DatabaseWorkspace {
 
 	static final String BACKUP_PATH = "/backup/backup.dump";
+
+	private static final long MAXIMUM_BYTES = 2L * 1024 * 1024 * 1024;
 
 	private final KubernetesClient client;
 
@@ -56,6 +59,7 @@ final class DatabaseWorkspace {
 	}
 
 	void fetch(TrialRun run, Duration timeout) throws IOException {
+		long started = System.nanoTime();
 		var source = run.getSpec().trial().source();
 		var secret = this.client.secrets()
 			.inNamespace(run.getMetadata().getNamespace())
@@ -67,11 +71,19 @@ final class DatabaseWorkspace {
 		var credentials = data.containsKey("AWS_SESSION_TOKEN")
 				? AwsSessionCredentials.create(accessKey, secretKey, credential(data, "AWS_SESSION_TOKEN"))
 				: AwsBasicCredentials.create(accessKey, secretKey);
+		String keyset = source.encryptionSecret() == null ? null
+				: credential(this.client.secrets()
+					.inNamespace(run.getMetadata().getNamespace())
+					.withName(source.encryptionSecret())
+					.require()
+					.getData(), "tink-keyset.json");
 		Path directory = RunStaging.create(run);
 		Path file = directory.resolve("backup.dump");
-		try (var fetcher = new S3BackupFetcher(source, StaticCredentialsProvider.create(credentials), timeout)) {
-			fetcher.fetch(file, 2L * 1024 * 1024 * 1024);
-			stage(run, file, timeout);
+		try (var fetcher = new S3BackupFetcher(source, StaticCredentialsProvider.create(credentials),
+				remaining(timeout, started))) {
+			fetcher.fetch(file, MAXIMUM_BYTES);
+			var backup = BackupDecoder.decode(file, source, keyset, MAXIMUM_BYTES, remaining(timeout, started));
+			stage(run, backup.file(), remaining(timeout, started), backup.checksum());
 		}
 		finally {
 			RunStaging.remove(directory);
@@ -79,14 +91,25 @@ final class DatabaseWorkspace {
 	}
 
 	void stage(TrialRun run, Path file, Duration timeout) throws IOException {
+		stage(run, file, timeout, run.getSpec().trial().source().sha256());
+	}
+
+	private void stage(TrialRun run, Path file, Duration timeout, String expectedChecksum) throws IOException {
 		if (!pod(run).file(BACKUP_PATH).upload(file)) {
 			throw new IOException("Could not stage backup in the run workspace");
 		}
 		var checksum = commands(run).execute(timeout, "sha256sum", BACKUP_PATH);
-		if (checksum.code() != 0
-				|| !checksum.output().split("\\s+", 2)[0].equalsIgnoreCase(run.getSpec().trial().source().sha256())) {
+		if (checksum.code() != 0 || !checksum.output().split("\\s+", 2)[0].equalsIgnoreCase(expectedChecksum)) {
 			throw new IOException("Staged backup checksum does not match");
 		}
+	}
+
+	private static Duration remaining(Duration timeout, long started) throws IOException {
+		Duration remaining = timeout.minusNanos(System.nanoTime() - started);
+		if (remaining.isNegative() || remaining.isZero()) {
+			throw new IOException("Backup fetch exceeded the trial time limit");
+		}
+		return remaining;
 	}
 
 	boolean cleanup(TrialRun run) throws IOException {

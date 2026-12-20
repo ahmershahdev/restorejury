@@ -19,7 +19,23 @@ public record TrialSpec(BackupSource source, Engine engine, String engineVersion
 	}
 
 	public record BackupSource(String bucket, String key, String sha256, String region, String endpoint,
-			String credentialSecret) {
+			String credentialSecret, Compression compression, String encryptionSecret) {
+
+		public BackupSource {
+			compression = compression == null ? Compression.None : compression;
+		}
+
+		public BackupSource(String bucket, String key, String sha256, String region, String endpoint,
+				String credentialSecret) {
+			this(bucket, key, sha256, region, endpoint, credentialSecret, null, null);
+		}
+
+	}
+
+	public enum Compression {
+
+		None, Gzip
+
 	}
 
 	public record SqlCheck(String name, String query, String expected) {

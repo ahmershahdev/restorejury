@@ -31,6 +31,8 @@ final class RunStaging {
 			throw new IOException("Unexpected staging directory");
 		}
 		Files.deleteIfExists(directory.resolve("backup.dump"));
+		Files.deleteIfExists(directory.resolve("decrypted.dump"));
+		Files.deleteIfExists(directory.resolve("decoded.dump"));
 		try (var parts = Files.newDirectoryStream(directory, ".restorejury-*.part")) {
 			for (Path part : parts) {
 				Files.deleteIfExists(part);
