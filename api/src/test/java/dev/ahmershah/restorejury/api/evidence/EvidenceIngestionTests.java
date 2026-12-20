@@ -241,6 +241,10 @@ class EvidenceIngestionTests {
 		assertEquals(200, privatePage.statusCode());
 		assertEquals("noindex, nofollow", privatePage.headers().firstValue("X-Robots-Tag").orElseThrow());
 		assertTrue(privatePage.body().contains("BreadcrumbList"));
+		var runPage = get("/runs/" + UUID.randomUUID(), null);
+		assertEquals(200, runPage.statusCode());
+		assertEquals("noindex, nofollow", runPage.headers().firstValue("X-Robots-Tag").orElseThrow());
+		assertTrue(runPage.body().contains("Run evidence"));
 		String assetPath = homepage.body().split("src=\"/assets/")[1].split("\"")[0];
 		var asset = get("/assets/" + assetPath, null);
 		assertEquals(200, asset.statusCode());

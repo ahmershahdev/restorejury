@@ -9,6 +9,22 @@ export interface TrialSummary {
   recoveryTimeMillis: number | null
 }
 
+export type Phase = 'Pending' | 'Fetching' | 'Restoring' | 'Checking' | 'Cleaning' | Verdict
+
+export interface RunEvidence {
+  id: string
+  trial: TrialSummary['trial']
+  runName: string
+  verdict: Verdict
+  reason: string
+  startedAt: string | null
+  finishedAt: string
+  checks: { name: string; phase: Verdict; reason: string; durationMillis: number }[]
+  phaseDurationsMillis: Partial<Record<Phase, number>>
+  dataAge: TrialSummary['dataAge']
+  events?: { occurredAt: string; phase: Phase; message: string }[]
+}
+
 interface Page<T> { items: T[]; nextCursor: string | null }
 
 export async function fetchEvidence<T>(path: string, token: string, signal: AbortSignal): Promise<T> {

@@ -68,6 +68,7 @@ verdict totals and global chain verification from a consistent database snapshot
 report exceeds 500 runs or 8 MiB of evidence.
 New runs include a bounded activity log with timestamped operator phase transitions and reasons. The log survives
 operator restarts and is included in stored evidence and printable reports.
+Select a database in the dashboard to inspect its latest run, phase timings, check results and activity log.
 
 ### Local development
 

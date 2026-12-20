@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { duration, fetchTrials, utcDate, type TrialSummary, type Verdict } from './evidence'
+import type { Navigate } from './RunDetail'
 
 type Status = { loading: boolean; error: string | null; updated: Date | null }
 
-export function Overview({ token }: { token: string }) {
+export function Overview({ token, navigate }: { token: string; navigate: Navigate }) {
   const [trials, setTrials] = useState<TrialSummary[]>([])
   const [status, setStatus] = useState<Status>({ loading: true, error: null, updated: null })
   const [revision, setRevision] = useState(0)
@@ -89,7 +90,11 @@ export function Overview({ token }: { token: string }) {
               </tr></thead>
               <tbody role="rowgroup">{filtered.map(item => (
                 <tr role="row" key={item.trial.uid}>
-                  <th scope="row" role="rowheader"><strong>{item.trial.name}</strong><small>{item.trial.namespace}</small></th>
+                  <th scope="row" role="rowheader">
+                    <a className="run-link" href={`/runs/${item.lastRunId}`} onClick={event => navigate(event, `/runs/${item.lastRunId}`)}>
+                      {item.trial.name}<span aria-hidden="true">↗</span>
+                    </a><small>{item.trial.namespace}</small>
+                  </th>
                   <td role="cell" data-label="Engine">{item.trial.engine} {item.trial.engineVersion}</td>
                   <td role="cell" data-label="Last verdict"><span className={`verdict ${item.lastVerdict.toLowerCase()}`}><span className="dot" />{item.lastVerdict}</span></td>
                   <td role="cell" data-label="Data age">{duration(item.dataAge?.seconds ?? null)}</td>
