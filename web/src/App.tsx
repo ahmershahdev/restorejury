@@ -41,7 +41,6 @@ export function App() {
   }, [sessionRevision])
 
   async function signOut() {
-    if (!session) return
     setSigningOut(true)
     try {
       const current = await loadSession(new AbortController().signal)
