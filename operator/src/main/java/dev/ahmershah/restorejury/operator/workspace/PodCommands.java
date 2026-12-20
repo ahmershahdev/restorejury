@@ -14,17 +14,21 @@ final class PodCommands {
 
 	private final PodResource pod;
 
+	private final String container;
+
 	PodCommands(PodResource pod) {
+		this(pod, PostgresPod.NAME);
+	}
+
+	PodCommands(PodResource pod, String container) {
 		this.pod = pod;
+		this.container = container;
 	}
 
 	Result execute(Duration timeout, String... command) throws IOException {
 		var output = new BoundedOutput();
 		var error = new BoundedOutput();
-		try (var watch = this.pod.inContainer(PostgresPod.NAME)
-			.writingOutput(output)
-			.writingError(error)
-			.exec(command)) {
+		try (var watch = this.pod.inContainer(this.container).writingOutput(output).writingError(error).exec(command)) {
 			int code = watch.exitCode().get(timeout.toMillis(), TimeUnit.MILLISECONDS);
 			return new Result(code, output.toString(StandardCharsets.UTF_8), error.toString(StandardCharsets.UTF_8));
 		}
