@@ -99,7 +99,7 @@ async function workflow(page: Page, index: number) {
   await expect(page.getByRole('heading', { name: 'Activity log' })).toBeVisible()
   await expect(page.getByText('Account count')).toBeVisible()
   await expect(page.getByText('20ms')).toBeVisible()
-  await page.getByLabel('Format').selectOption('json')
+  await page.getByLabel('Format', { exact: true }).selectOption('json')
   let pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download report' }).click()
   const json = await pending
@@ -107,7 +107,7 @@ async function workflow(page: Page, index: number) {
   expect(report.trial.uid).toBe(account(index))
   expect(report.entries[0].evidence.id).toBe(records[index].id)
   expect(report.chain.valid).toBe(true)
-  await page.getByLabel('Format').selectOption('html')
+  await page.getByLabel('Format', { exact: true }).selectOption('html')
   pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download report' }).click()
   expect(await readFile((await (await pending).path())!, 'utf8')).toContain(account(index))
