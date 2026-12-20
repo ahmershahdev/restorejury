@@ -119,6 +119,8 @@ The workflow uses GitHub's short-lived registry credentials and accepts release 
 Images are available from GitHub Container Registry as `ghcr.io/ahmershahdev/restorejury-operator` and
 `ghcr.io/ahmershahdev/restorejury-api`. The chart pins the verified image digests.
 
+Run [the kind demo](docs/demo.md) to see a good and a broken backup restore, evidence publication and dashboard.
+
 Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
 `web/`, then run `./mvnw clean verify` (Windows: `mvnw.cmd clean verify`) from the repository root. The API's
 executable JAR includes the production dashboard, served on the same origin at `/`. HTML receives a fresh CSP nonce

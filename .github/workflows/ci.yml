@@ -95,7 +95,7 @@ jobs:
           curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o "$RUNNER_TEMP/helm.tar.gz"
           echo "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  $RUNNER_TEMP/helm.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP"
-          HELM="$RUNNER_TEMP/linux-amd64/helm" bash scripts/check-chart-install.sh
+          HELM="$RUNNER_TEMP/linux-amd64/helm" RESTOREJURY_OPERATOR_IMAGE=restorejury-operator:ci RESTOREJURY_API_IMAGE=restorejury-api:ci bash scripts/check-chart-install.sh
       - name: Inspect failed chart installation
         if: failure()
         run: |
