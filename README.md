@@ -72,7 +72,9 @@ report exceeds 500 runs or 8 MiB of evidence.
 Use Java 21 and Node.js 24 LTS. Run `./mvnw verify` (Windows: `mvnw.cmd verify`) from the repository root.
 For the web workspace, run `npm ci --ignore-scripts` inside `web/` followed by `npm run lint`,
 `npm run typecheck` and `npm test`.
-`npm run dev` starts the local web development server.
+`npm run dev` starts the local web development server. Set `RESTOREJURY_API_ORIGIN` to the API server's origin
+before starting Vite. The dashboard accepts the configured read token in memory, refreshes the latest database
+verdicts every minute, and shows recorded data age and recovery time with search and verdict filters.
 
 Apply the resource definitions to a disposable Kubernetes cluster with
 `kubectl apply -f operator/src/main/resources/crds/restorejury.yaml`. A `RestoreTrial` describes the backup and SQL
