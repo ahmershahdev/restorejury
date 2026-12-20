@@ -133,7 +133,7 @@ for i in "${!trials[@]}"; do
   uid=$(verify_trial "${trials[i]}" "${verdicts[i]}")
   uids+=("$uid")
 done
-test "$(printf '%s\n' "${uids[@]}" | sort -u | wc -l)" -eq "${#trials[@]}"
+[[ "$(printf '%s\n' "${uids[@]}" | sort -u | wc -l)" -eq "${#trials[@]}" ]]
 kubectl -n "$namespace" port-forward "svc/$release-api" 18080:8080 > /dev/null 2>&1 &
 forward=$!
 trap 'kill "$forward" 2>/dev/null || true' EXIT
