@@ -28,8 +28,8 @@ export function App() {
     const controller = new AbortController()
     loadSession(controller.signal).then(value => {
       if (!controller.signal.aborted) setSession(value)
-    }).catch(() => {
-      if (!controller.signal.aborted) setSessionError('Unable to connect to the evidence service.')
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) setSessionError(failure instanceof Error && !(failure instanceof TypeError) ? failure.message : 'Unable to connect to the evidence service.')
     })
     return () => controller.abort()
   }, [sessionRevision])

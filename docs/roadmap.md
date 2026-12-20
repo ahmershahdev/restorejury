@@ -41,7 +41,7 @@ Target: 2027-02-28. See at a glance which databases are recoverable.
 
 - [x] Overview: last verdict, data age and recovery time for each database
 - [x] Run page with phases, check results and logs
-- [ ] OIDC sign-in with viewer and operator roles
+- [x] OIDC sign-in with viewer and operator roles
 - [ ] Webhook and email notifications on a changed verdict
 - [ ] Keyboard, screen reader and contrast checks in the browser tests
 

@@ -24,6 +24,7 @@ paths:
               schema: {$ref: '#/components/schemas/TrialPage'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /api/v1/trials/{uid}:
     get:
       operationId: getTrial
@@ -41,6 +42,7 @@ paths:
               schema: {$ref: '#/components/schemas/TrialSummary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /api/v1/runs:
     get:
       operationId: listRuns
@@ -58,6 +60,7 @@ paths:
               schema: {$ref: '#/components/schemas/RunPage'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /api/v1/runs/{id}:
     get:
       operationId: getRun
@@ -76,6 +79,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /api/v1/verdicts:
     get:
       operationId: listVerdicts
@@ -93,6 +97,7 @@ paths:
               schema: {$ref: '#/components/schemas/VerdictPage'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /api/v1/openapi.yaml:
     get:
       operationId: getSpecification
@@ -104,6 +109,7 @@ paths:
             application/yaml:
               schema: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /api/v1/integrity/verify:
     post:
       operationId: verifyEvidenceIntegrity
@@ -129,6 +135,7 @@ paths:
                   headHash: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {description: Operator role or valid session CSRF token required}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /api/v1/reports/{uid}:
     get:
       operationId: getEvidenceReport
@@ -161,6 +168,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '413': {description: Date range exceeds 500 runs or 8 MiB of evidence}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /internal/v1/evidence:
     post:
       operationId: publishEvidence
@@ -181,6 +189,7 @@ paths:
         '409': {description: A different verdict already exists for this run ID}
         '413': {description: Evidence body exceeds 512 KiB}
         '415': {description: Expected application/json}
+        '429': {$ref: '#/components/responses/RateLimited'}
 components:
   securitySchemes:
     readBearer:
@@ -218,6 +227,19 @@ components:
     BadRequest: {description: 'Invalid request, filter, or cursor'}
     Unauthorized: {description: Missing or invalid authentication}
     NotFound: {description: No matching recorded evidence}
+    RateLimited:
+      description: Request budget exhausted
+      headers:
+        Retry-After:
+          description: Seconds before a retry is permitted
+          schema: {type: integer, minimum: 1}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {type: string, const: rate_limit_exceeded}
   schemas:
     Verdict:
       type: string

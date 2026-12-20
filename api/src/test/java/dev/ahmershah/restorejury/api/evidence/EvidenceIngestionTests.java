@@ -52,6 +52,7 @@ class EvidenceIngestionTests {
 		registry.add("spring.datasource.password", postgres::getPassword);
 		registry.add("restorejury.ingest.token", () -> TOKEN);
 		registry.add("restorejury.read.token", () -> READ_TOKEN);
+		registry.add("restorejury.rate.integrity", () -> 1);
 	}
 
 	@LocalServerPort
@@ -68,6 +69,15 @@ class EvidenceIngestionTests {
 
 	@Autowired
 	JsonMapper json;
+
+	@Test
+	void appliesRateLimitBeforeExpensiveEndpointAuthorization() throws Exception {
+		assertEquals(401, get("/api/v1/integrity/verify", null).statusCode());
+		var limited = get("/api/v1/integrity/verify", null);
+		assertEquals(429, limited.statusCode());
+		assertTrue(limited.headers().firstValue("Retry-After").isPresent());
+		assertEquals("no-store", limited.headers().firstValue("Cache-Control").orElseThrow());
+	}
 
 	@Test
 	void authenticatesAndStoresImmutableEvidence() throws Exception {
