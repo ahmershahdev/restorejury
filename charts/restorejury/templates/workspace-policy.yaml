@@ -1,0 +1,32 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ .Release.Namespace }}-{{ .Release.Name }}-workspace
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["", networking.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE, DELETE, CONNECT]
+        resources: [namespaces, pods, pods/exec, persistentvolumeclaims, resourcequotas, networkpolicies]
+  matchConditions:
+    - name: operator
+      expression: request.userInfo.username == 'system:serviceaccount:{{ .Release.Namespace }}:{{ .Release.Name }}-operator'
+  variables:
+    - name: workspace
+      expression: "request.resource.resource == 'namespaces' ? (request.operation == 'DELETE' ? oldObject : object) : namespaceObject"
+  validations:
+    - expression: >-
+        variables.workspace.metadata.name.matches('^restorejury-[0-9a-f-]{36}$') &&
+        variables.workspace.metadata.name == 'restorejury-' + variables.workspace.metadata.labels['restorejury.ahmershah.dev/run-uid'] &&
+        variables.workspace.metadata.labels['pod-security.kubernetes.io/enforce'] == 'restricted'
+      message: RestoreJury can modify only its restricted run workspaces.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ .Release.Namespace }}-{{ .Release.Name }}-workspace
+spec:
+  policyName: {{ .Release.Namespace }}-{{ .Release.Name }}-workspace
+  validationActions: [Deny]
