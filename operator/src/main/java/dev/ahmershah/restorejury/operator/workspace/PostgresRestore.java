@@ -6,9 +6,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 
+import dev.ahmershah.restorejury.core.CheckResult;
 import dev.ahmershah.restorejury.operator.backup.S3BackupFetcher;
+import dev.ahmershah.restorejury.operator.reconcile.TrialExecution;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.PodResource;
@@ -16,7 +19,7 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 
-public final class PostgresRestore {
+public final class PostgresRestore implements TrialExecution {
 
 	public static class RestoreFailedException extends IOException {
 
@@ -32,6 +35,7 @@ public final class PostgresRestore {
 		this.client = client;
 	}
 
+	@Override
 	public void prepare(TrialRun run, Duration timeout) {
 		String namespace = new RunWorkspace(this.client).open(run);
 		var pod = RunWorkspace.createIfAbsent(this.client.resource(PostgresPod.manifest(run, namespace)));
@@ -41,6 +45,7 @@ public final class PostgresRestore {
 		pod(run).waitUntilReady(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
 	}
 
+	@Override
 	public void fetch(TrialRun run, Duration timeout) throws IOException {
 		var source = run.getSpec().trial().source();
 		var secret = this.client.secrets()
@@ -74,6 +79,7 @@ public final class PostgresRestore {
 		}
 	}
 
+	@Override
 	public void restore(TrialRun run, Duration timeout) throws IOException {
 		var commands = new PodCommands(pod(run));
 		requireSuccess(commands.execute(timeout, "dropdb", "--if-exists", "--force", "trial"));
@@ -91,6 +97,11 @@ public final class PostgresRestore {
 			}
 			throw new RestoreFailedException();
 		}
+	}
+
+	@Override
+	public List<CheckResult> check(TrialRun run, Duration timeout) throws IOException {
+		return new PostgresChecks(this.client).run(run, timeout);
 	}
 
 	private PodResource pod(TrialRun run) {
