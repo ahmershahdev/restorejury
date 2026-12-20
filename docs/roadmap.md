@@ -30,7 +30,7 @@ Target: 2027-01-31. Trials run by themselves and report numbers.
 Target: 2027-02-14. Results outlive the cluster resources.
 
 - [x] PostgreSQL store with Flyway migrations
-- [ ] REST API for trials, runs and verdicts with keyset pagination and an OpenAPI document
+- [x] REST API for trials, runs and verdicts with keyset pagination and an OpenAPI document
 - [ ] Hash chain over verdicts with a verify command and a tamper test
 - [ ] Prometheus metrics and alert rules for failed and overdue trials
 - [ ] Evidence report per database and date range, as JSON and printable HTML

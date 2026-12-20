@@ -139,6 +139,18 @@ class EvidenceIngestionTests {
 		assertEquals(400, post(invalid, TOKEN));
 	}
 
+	@Test
+	void servesTheVersionedOpenApiContractToReaders() throws Exception {
+		assertEquals(401, get("/api/v1/openapi.yaml", TOKEN).statusCode());
+		var response = get("/api/v1/openapi.yaml", READ_TOKEN);
+		assertEquals(200, response.statusCode());
+		assertTrue(response.headers().firstValue("Content-Type").orElseThrow().contains("application/yaml"));
+		assertTrue(response.body().startsWith("openapi: 3.1.2"));
+		for (String path : List.of("/api/v1/trials:", "/api/v1/runs:", "/api/v1/verdicts:", "/internal/v1/evidence:")) {
+			assertTrue(response.body().contains(path));
+		}
+	}
+
 	private int post(String body, String token) throws IOException, InterruptedException {
 		var request = HttpRequest
 			.newBuilder(URI.create("http://127.0.0.1:" + this.port + SecurityConfiguration.INGEST_PATH))

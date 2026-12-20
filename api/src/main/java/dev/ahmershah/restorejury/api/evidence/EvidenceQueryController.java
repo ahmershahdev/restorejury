@@ -4,6 +4,8 @@ import java.util.UUID;
 
 import dev.ahmershah.restorejury.core.Phase;
 import dev.ahmershah.restorejury.core.RunEvidence;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -54,6 +56,11 @@ public class EvidenceQueryController {
 			@RequestParam(required = false) String cursor, @RequestParam(required = false) String trialUid,
 			@RequestParam(required = false) Phase verdict) {
 		return runs(limit, cursor, trialUid, verdict).map(VerdictSummary::from);
+	}
+
+	@GetMapping(path = "/openapi.yaml", produces = "application/yaml")
+	public Resource openApi() {
+		return new ClassPathResource("openapi.yaml");
 	}
 
 	private static void validate(int limit, String trialUid, Phase verdict) {
