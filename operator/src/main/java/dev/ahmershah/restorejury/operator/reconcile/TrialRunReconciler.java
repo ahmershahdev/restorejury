@@ -13,7 +13,6 @@ import dev.ahmershah.restorejury.core.Verdict;
 import dev.ahmershah.restorejury.operator.backup.BackupIntegrityException;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import dev.ahmershah.restorejury.operator.resources.TrialRun.Status;
-import dev.ahmershah.restorejury.operator.workspace.PostgresRestore.RestoreFailedException;
 import io.javaoperatorsdk.operator.api.reconciler.Cleaner;
 import io.javaoperatorsdk.operator.api.reconciler.Context;
 import io.javaoperatorsdk.operator.api.reconciler.ControllerConfiguration;
@@ -72,7 +71,7 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 				default -> UpdateControl.noUpdate();
 			};
 		}
-		catch (BackupIntegrityException | RestoreFailedException ex) {
+		catch (BackupIntegrityException | RestoreRejectedException ex) {
 			return transition(run, Phase.Cleaning, ex.getMessage(), started, Phase.Failed, List.of());
 		}
 		catch (TimeoutException ex) {
