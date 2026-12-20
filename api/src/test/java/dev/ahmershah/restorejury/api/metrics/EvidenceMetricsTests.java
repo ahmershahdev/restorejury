@@ -28,6 +28,36 @@ class EvidenceMetricsTests {
 	}
 
 	@Test
+	void skipsUnscheduledAndInvalidSchedulesAndPublishesAvailableMeasurements() {
+		var finished = Instant.parse("2026-12-20T00:00:00Z");
+		var now = finished.plusSeconds(3600);
+		for (String schedule : new String[] { null, "invalid", "0 0 31 2 *" }) {
+			var trial = new RunEvidence.Trial("uid", "default", "accounts", 1, "PostgreSQL", "18", schedule, "UTC",
+					300);
+			var run = new RunEvidence(UUID.randomUUID(), trial, "run", Phase.Error, "Fixture", null,
+					finished.toString(), List.of(), Map.of(), new RunEvidence.DataAge(finished.toString(), 0));
+			assertFalse(EvidenceMetrics.overdue(run, now));
+			EvidenceRepository repository = mock(EvidenceRepository.class);
+			when(repository.latestTrials()).thenReturn(List.of(run));
+			var registry = new SimpleMeterRegistry();
+			try {
+				new EvidenceMetrics(repository, registry).refresh();
+				assertEquals(0.0, registry.get("restorejury.trial.data.age").gauge().value());
+				assertNull(registry.find("restorejury.trial.recovery.duration").gauge());
+				if (schedule == null) {
+					assertNull(registry.find("restorejury.trial.overdue").gauge());
+				}
+				else {
+					assertEquals(0.0, registry.get("restorejury.trial.overdue").gauge().value());
+				}
+			}
+			finally {
+				registry.close();
+			}
+		}
+	}
+
+	@Test
 	void replacesStaleVerdictsAndSignalsRefreshFailures() {
 		EvidenceRepository repository = mock(EvidenceRepository.class);
 		when(repository.latestTrials()).thenReturn(List.of(evidence(Phase.Failed)))
