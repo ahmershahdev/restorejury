@@ -59,6 +59,9 @@ class EvidenceIngestionTests {
 	EvidenceRepository repository;
 
 	@Autowired
+	EvidenceVerifier verifier;
+
+	@Autowired
 	JsonMapper json;
 
 	@Test
@@ -127,6 +130,7 @@ class EvidenceIngestionTests {
 		String escaped = URLEncoder.encode("x' OR 1=1 --", StandardCharsets.UTF_8);
 		assertEquals(0,
 				this.json.readTree(get("/api/v1/runs?trialUid=" + escaped, READ_TOKEN).body()).get("items").size());
+		assertTrue(this.verifier.verify().valid());
 	}
 
 	@Test
