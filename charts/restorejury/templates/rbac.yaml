@@ -59,7 +59,8 @@ rules:
     resources: [pods]
     verbs: [get, create, list, watch]
   - apiGroups: [""]
-    resources: [pods/exec]
+    resources: [pods/exec] # NOSONAR: required to stream dumps and run checks inside isolated database pods
+    resourceNames: [postgres, mysql]
     verbs: [get, create]
   - apiGroups: [networking.k8s.io]
     resources: [networkpolicies]
