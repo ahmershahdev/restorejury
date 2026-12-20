@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HttpEvidencePublisherTests {
 
@@ -60,6 +61,32 @@ class HttpEvidencePublisherTests {
 			assertFalse(disabled.enabled());
 		}
 		assertThrows(IllegalArgumentException.class, () -> new HttpEvidencePublisher("http://localhost", ""));
+		String token = UUID.randomUUID().toString();
+		for (String endpoint : List.of("", "file:///tmp/fixture", "ftp://localhost", "https://user@localhost",
+				"https://localhost/#fragment", "https://localhost/?secret=value")) {
+			assertThrows(IllegalArgumentException.class, () -> new HttpEvidencePublisher(endpoint, token));
+		}
+		try (var secure = new HttpEvidencePublisher("https://localhost/evidence", token)) {
+			assertTrue(secure.enabled());
+		}
+	}
+
+	@Test
+	void distinguishesInterruptedPublicationAndPreservesInterruptFlag() throws Exception {
+		var trial = new RunEvidence.Trial("uid", "default", "accounts", 1, "PostgreSQL", "18", null, "UTC", 300);
+		var evidence = new RunEvidence(UUID.randomUUID(), trial, "run", Phase.Passed, "Fixture", null,
+				"2026-12-20T09:00:00Z", List.of(), Map.of(), null);
+		try (var publisher = new HttpEvidencePublisher("http://127.0.0.1:1/evidence", UUID.randomUUID().toString())) {
+			Thread.currentThread().interrupt();
+			try {
+				assertEquals("Evidence publication interrupted",
+						assertThrows(IOException.class, () -> publisher.publish(evidence)).getMessage());
+				assertTrue(Thread.currentThread().isInterrupted());
+			}
+			finally {
+				Thread.interrupted();
+			}
+		}
 	}
 
 }

@@ -1,6 +1,7 @@
 package dev.ahmershah.restorejury.operator.resources;
 
 import java.util.List;
+import java.util.Map;
 
 import dev.ahmershah.restorejury.core.Phase;
 import io.fabric8.kubernetes.client.utils.KubernetesSerialization;
@@ -8,6 +9,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class ResourceTests {
 
@@ -41,6 +44,21 @@ class ResourceTests {
 		assertEquals(original.getSpec(), resource.getSpec());
 		assertEquals(original.getStatus(), resource.getStatus());
 		assertNotEquals(Phase.Error, resource.getStatus().phase());
+	}
+
+	@Test
+	void normalizesOlderResourceSnapshotsAndActivePhases() {
+		var status = new TrialRun.Status(Phase.Restoring, "Restoring", null, null, null, null, null, null, null);
+		assertEquals(List.of(), status.checks());
+		assertEquals(Map.of(), status.phaseDurationsMillis());
+		assertEquals(List.of(), status.events());
+		assertFalse(status.evidencePublished());
+		assertNull(new TrialRun.Status(null, "fixture", null, null).verdict());
+		assertNull(new TrialRun.Status(Phase.Fetching, "fixture", null, null).verdict());
+		var defaults = new TrialSpec(this.trialSpec.source(), TrialSpec.Engine.MySQL, "8.4", null, null, 300);
+		assertEquals(List.of(), defaults.checks());
+		assertEquals("UTC", defaults.timeZone());
+		assertEquals(TrialSpec.ConcurrencyPolicy.Forbid, defaults.concurrencyPolicy());
 	}
 
 }
