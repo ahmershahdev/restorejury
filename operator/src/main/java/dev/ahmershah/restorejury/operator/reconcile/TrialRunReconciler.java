@@ -14,13 +14,19 @@ import dev.ahmershah.restorejury.operator.backup.BackupIntegrityException;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import dev.ahmershah.restorejury.operator.resources.TrialRun.Status;
 import dev.ahmershah.restorejury.operator.workspace.PostgresRestore.RestoreFailedException;
+import io.javaoperatorsdk.operator.api.reconciler.Cleaner;
 import io.javaoperatorsdk.operator.api.reconciler.Context;
 import io.javaoperatorsdk.operator.api.reconciler.ControllerConfiguration;
+import io.javaoperatorsdk.operator.api.reconciler.DeleteControl;
 import io.javaoperatorsdk.operator.api.reconciler.Reconciler;
 import io.javaoperatorsdk.operator.api.reconciler.UpdateControl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-@ControllerConfiguration
-public class TrialRunReconciler implements Reconciler<TrialRun> {
+@ControllerConfiguration(finalizerName = "restorejury.ahmershah.dev/cleanup")
+public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRun> {
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(TrialRunReconciler.class);
 
 	private final TrialExecution execution;
 
@@ -38,8 +44,11 @@ public class TrialRunReconciler implements Reconciler<TrialRun> {
 			return transition(run, Phase.Pending, "Trial queued", null, null, List.of());
 		}
 		Phase phase = current.phase();
-		if (phase.isTerminal() || phase == Phase.Cleaning) {
+		if (phase.isTerminal()) {
 			return UpdateControl.noUpdate();
+		}
+		if (phase == Phase.Cleaning) {
+			return finish(run, current);
 		}
 		Instant started = current.startedAt() == null ? this.clock.instant() : Instant.parse(current.startedAt());
 		try {
@@ -72,6 +81,33 @@ public class TrialRunReconciler implements Reconciler<TrialRun> {
 		catch (IOException | RuntimeException ex) {
 			return transition(run, Phase.Cleaning, "Trial could not complete during " + phase, started, Phase.Error,
 					List.of());
+		}
+	}
+
+	@Override
+	public DeleteControl cleanup(TrialRun run, Context<TrialRun> context) {
+		return cleanupComplete(run) ? DeleteControl.defaultDelete()
+				: DeleteControl.noFinalizerRemoval().rescheduleAfter(2000);
+	}
+
+	private UpdateControl<TrialRun> finish(TrialRun run, Status current) {
+		if (!cleanupComplete(run)) {
+			return UpdateControl.<TrialRun>noUpdate().rescheduleAfter(Duration.ofSeconds(2));
+		}
+		Phase verdict = current.verdict() == null ? Phase.Error : current.verdict();
+		run.setStatus(new Status(verdict, current.reason(), current.startedAt(), this.clock.instant().toString(),
+				verdict, current.checks()));
+		return UpdateControl.patchStatus(run);
+	}
+
+	private boolean cleanupComplete(TrialRun run) {
+		try {
+			return this.execution.cleanup(run);
+		}
+		catch (IOException | RuntimeException ex) {
+			LOGGER.warn("Cleanup for run {} will retry ({})", run.getMetadata().getUid(),
+					ex.getClass().getSimpleName());
+			return false;
 		}
 	}
 

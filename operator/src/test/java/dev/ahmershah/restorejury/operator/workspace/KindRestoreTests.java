@@ -6,7 +6,9 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import dev.ahmershah.restorejury.core.Phase;
 import dev.ahmershah.restorejury.core.Verdict;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfEnvironmentVariable(named = "RESTOREJURY_KIND_TEST", matches = "true")
 class KindRestoreTests {
@@ -80,7 +83,11 @@ class KindRestoreTests {
 				assertThrows(PostgresRestore.RestoreFailedException.class, () -> restore.restore(run, TIMEOUT));
 			}
 			finally {
-				client.namespaces().withName(RunWorkspace.namespaceName(run)).delete();
+				restore.cleanup(run);
+				client.namespaces()
+					.withName(RunWorkspace.namespaceName(run))
+					.waitUntilCondition(Objects::isNull, TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+				assertTrue(restore.cleanup(run));
 			}
 		}
 	}

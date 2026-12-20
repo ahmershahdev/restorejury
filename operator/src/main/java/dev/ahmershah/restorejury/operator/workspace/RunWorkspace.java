@@ -97,6 +97,21 @@ public final class RunWorkspace {
 		return namespace;
 	}
 
+	public boolean close(TrialRun run) {
+		var resource = this.client.namespaces().withName(namespaceName(run));
+		Namespace actual = resource.get();
+		if (actual == null) {
+			return true;
+		}
+		if (!run.getMetadata().getUid().equals(actual.getMetadata().getLabels().get(RUN_UID))) {
+			throw new IllegalStateException("Refusing to delete an unowned namespace");
+		}
+		if (actual.getMetadata().getDeletionTimestamp() == null) {
+			this.client.resource(actual).lockResourceVersion(actual.getMetadata().getResourceVersion()).delete();
+		}
+		return resource.get() == null;
+	}
+
 	static <T extends HasMetadata> T createIfAbsent(Resource<T> resource) {
 		try {
 			return resource.create();

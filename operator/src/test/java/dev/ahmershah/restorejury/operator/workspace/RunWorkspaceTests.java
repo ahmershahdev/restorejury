@@ -54,7 +54,21 @@ class RunWorkspaceTests {
 		this.client.resource(new NamespaceBuilder().withNewMetadata().withName(namespace).endMetadata().build())
 			.create();
 		assertThrows(IllegalStateException.class, () -> new RunWorkspace(this.client).open(run));
+		assertThrows(IllegalStateException.class, () -> new RunWorkspace(this.client).close(run));
+		assertNotNull(this.client.namespaces().withName(namespace).get());
 		assertTrue(this.client.network().v1().networkPolicies().inNamespace(namespace).list().getItems().isEmpty());
+	}
+
+	@Test
+	void deletesOnlyTheRunWorkspaceAndCanRepeatCleanup() {
+		TrialRun run = run();
+		RunWorkspace workspace = new RunWorkspace(this.client);
+		workspace.open(run);
+		TrialRun other = run();
+		String otherNamespace = workspace.open(other);
+		assertTrue(workspace.close(run));
+		assertTrue(workspace.close(run));
+		assertNotNull(this.client.namespaces().withName(otherNamespace).get());
 	}
 
 	@Test

@@ -17,4 +17,6 @@ public interface TrialExecution {
 
 	List<CheckResult> check(TrialRun run, Duration timeout) throws IOException;
 
+	boolean cleanup(TrialRun run) throws IOException;
+
 }
