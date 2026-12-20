@@ -26,8 +26,7 @@ final class PodCommands {
 			.writingError(error)
 			.exec(command)) {
 			int code = watch.exitCode().get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-			return new Result(code, output.toString(StandardCharsets.UTF_8), error.toString(StandardCharsets.UTF_8),
-					output.truncated || error.truncated);
+			return new Result(code, output.toString(StandardCharsets.UTF_8), error.toString(StandardCharsets.UTF_8));
 		}
 		catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
@@ -38,29 +37,22 @@ final class PodCommands {
 		}
 	}
 
-	record Result(int code, String output, String error, boolean truncated) {
+	record Result(int code, String output, String error) {
 	}
 
 	private static class BoundedOutput extends ByteArrayOutputStream {
 
 		private static final int LIMIT = 64 * 1024;
 
-		private boolean truncated;
-
 		@Override
 		public synchronized void write(byte[] bytes, int offset, int length) {
-			int accepted = Math.min(length, LIMIT - this.count);
-			this.truncated |= accepted != length;
-			super.write(bytes, offset, accepted);
+			super.write(bytes, offset, Math.min(length, LIMIT - this.count));
 		}
 
 		@Override
 		public synchronized void write(int value) {
 			if (this.count < LIMIT) {
 				super.write(value);
-			}
-			else {
-				this.truncated = true;
 			}
 		}
 
