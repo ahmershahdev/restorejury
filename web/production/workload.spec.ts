@@ -77,6 +77,7 @@ async function smoke() {
 }
 
 async function signIn(page: Page, index: number) {
+  page.setDefaultTimeout(15_000)
   await page.goto(base)
   await page.getByRole('link', { name: 'Sign in' }).click()
   await page.locator('input[name=username]').fill(`user-${index}`)
@@ -85,10 +86,11 @@ async function signIn(page: Page, index: number) {
   await expect(page.getByRole('heading', { name: 'Recovery overview.' })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(`${total} of ${total} recorded`)).toBeVisible()
   await expect(page.getByText(`user-${index} · ${index < 3 ? 'viewer' : 'operator'}`)).toBeVisible()
+  console.log(`user-${index}: authenticated`)
 }
 
 async function downloadReport(page: Page, format: 'json' | 'html') {
-  await page.getByLabel('Format', { exact: true }).selectOption(format)
+  await page.getByRole('region', { name: 'Evidence report' }).getByRole('combobox').selectOption(format)
   const download = page.waitForEvent('download', { timeout: 15_000 }).catch(() => null)
   const response = page.waitForResponse(result => result.url().includes('/api/v1/reports/'), { timeout: 15_000 })
   await page.getByRole('button', { name: 'Download report' }).click()
@@ -110,6 +112,7 @@ async function workflow(page: Page, index: number) {
   await expect(page.getByRole('heading', { name: 'Activity log' })).toBeVisible()
   await expect(page.getByText('Account count')).toBeVisible()
   await expect(page.getByText('20ms')).toBeVisible()
+  console.log(`user-${index}: run details loaded`)
   const report = JSON.parse(await downloadReport(page, 'json'))
   expect(report.trial.uid).toBe(account(index))
   expect(report.entries[0].evidence.id).toBe(records[index].id)
@@ -191,6 +194,6 @@ test('five isolated OIDC users complete workflows and sustain concurrent traffic
     }
     expect(errors).toEqual([])
   } finally {
-    await Promise.all(contexts.map(context => context.close()))
+    await Promise.allSettled(contexts.map(context => context.close()))
   }
 })
