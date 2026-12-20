@@ -50,6 +50,8 @@ Its internal ingestion endpoint accepts authenticated evidence at `POST /interna
 Configure the operator with `RESTOREJURY_EVIDENCE_ENDPOINT` (the full ingestion URL) and `RESTOREJURY_EVIDENCE_TOKEN`
 matching the API token. It persists the completed snapshot before sending and retries publication until acknowledged,
 then marks the run terminal. Completed runs can be backfilled when the evidence store is enabled.
+Configure a separate `RESTOREJURY_READ_TOKEN` to read the latest recorded database trials, run history and verdicts
+through `/api/v1/trials`, `/api/v1/runs` and `/api/v1/verdicts`. Lists use keyset pagination with a maximum of 100 rows.
 
 ### Local development
 
