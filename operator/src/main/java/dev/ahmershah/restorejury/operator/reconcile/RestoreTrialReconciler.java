@@ -36,7 +36,13 @@ public class RestoreTrialReconciler implements Reconciler<RestoreTrial> {
 		String uid = trial.getMetadata().getUid();
 		String runName = "trial-" + UUID.fromString(uid) + "-" + generation;
 		TrialRun run = findOrCreateRun(trial, runName, generation);
-		if (!uid.equals(run.getSpec().trialUid()) || generation != run.getSpec().trialGeneration()) {
+		if (!uid.equals(run.getSpec().trialUid()) || generation != run.getSpec().trialGeneration()
+				|| !trial.getMetadata().getName().equals(run.getSpec().trialName())
+				|| !trial.getSpec().equals(run.getSpec().trial())
+				|| run.getMetadata()
+					.getOwnerReferences()
+					.stream()
+					.noneMatch(owner -> uid.equals(owner.getUid()) && Boolean.TRUE.equals(owner.getController()))) {
 			throw new IllegalStateException("Existing run does not belong to this trial generation");
 		}
 		Phase phase = run.getStatus() == null || run.getStatus().phase() == null ? Phase.Pending

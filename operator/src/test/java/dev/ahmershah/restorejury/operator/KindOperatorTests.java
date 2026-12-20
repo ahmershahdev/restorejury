@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 
 import com.sun.net.httpserver.HttpServer;
 import dev.ahmershah.restorejury.core.Phase;
+import dev.ahmershah.restorejury.operator.reconcile.RestoreTrialReconciler;
 import dev.ahmershah.restorejury.operator.resources.RestoreTrial;
 import dev.ahmershah.restorejury.operator.resources.TrialRun;
 import dev.ahmershah.restorejury.operator.resources.TrialSpec;
@@ -26,6 +27,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @EnabledIfEnvironmentVariable(named = "RESTOREJURY_KIND_TEST", matches = "true")
 class KindOperatorTests {
@@ -58,6 +60,7 @@ class KindOperatorTests {
 						.addToStringData("AWS_SECRET_ACCESS_KEY", "fixture-secret")
 						.build())
 					.create();
+				rejectSpoofedRun(client, namespace, spec(endpoint, checksum));
 				TrialRun interrupted = interruptedRun(client, namespace, spec(endpoint, checksum));
 				try (var context = new SpringApplicationBuilder(OperatorApplication.class)
 					.properties("restorejury.namespace=" + namespace, "spring.main.banner-mode=off")
@@ -81,6 +84,24 @@ class KindOperatorTests {
 		}
 		finally {
 			server.stop(0);
+		}
+	}
+
+	private void rejectSpoofedRun(KubernetesClient client, String namespace, TrialSpec spec) {
+		RestoreTrial trial = createTrial(client, namespace, "spoof-test", spec);
+		TrialRun spoof = new TrialRun();
+		spoof.getMetadata().setNamespace(namespace);
+		spoof.getMetadata()
+			.setName("trial-" + trial.getMetadata().getUid() + "-" + trial.getMetadata().getGeneration());
+		spoof.setSpec(new TrialRun.Spec(trial.getMetadata().getName(), trial.getMetadata().getUid(),
+				trial.getMetadata().getGeneration(), spec));
+		spoof = client.resource(spoof).create();
+		try {
+			assertThrows(IllegalStateException.class, () -> new RestoreTrialReconciler(client).reconcile(trial, null));
+		}
+		finally {
+			client.resource(spoof).delete();
+			client.resource(trial).delete();
 		}
 	}
 
