@@ -15,6 +15,7 @@ export function IntegrityCheck({ session }: { session: BrowserSession }) {
     setResult(null)
     try {
       const response = await sessionPost('/api/v1/integrity/verify', session)
+      if (response.status === 429) throw new Error(`Request limit reached. Retry in ${response.headers.get('Retry-After') ?? 'a few'} seconds.`)
       if (!response.ok) throw new Error(`Verification request returned ${response.status}.`)
       setResult({ ...await response.json() as Verification, checkedAt: new Date() })
     } catch (failure) {

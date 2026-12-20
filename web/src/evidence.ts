@@ -39,6 +39,7 @@ export async function fetchEvidence<T>(path: string, token: string | null, signa
   if (response.status === 401 || response.status === 403) {
     throw new Error(token ? 'Your read token was rejected. Disconnect and enter a valid token.' : 'Your session cannot access evidence. Sign in again.')
   }
+  if (response.status === 429) throw new Error(`Request limit reached. Retry in ${response.headers.get('Retry-After') ?? 'a few'} seconds.`)
   if (!response.ok) throw new Error(`The evidence API returned ${response.status}.`)
   return response.json() as Promise<T>
 }

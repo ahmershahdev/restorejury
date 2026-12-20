@@ -44,6 +44,11 @@ test('distinguishes unavailable and zero durations', () => {
   expect(duration(90061)).toBe('1d 1h')
 })
 
+test('reports a rate-limit retry interval from the API', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 429, headers: { 'Retry-After': '12' } })))
+  await expect(fetchTrials(null, new AbortController().signal)).rejects.toThrow('Retry in 12 seconds')
+})
+
 test('renders run phase measurements, checks and escaped activity', () => {
   const page = renderToStaticMarkup(<RunContent run={{
     id: 'fixture', trial: { uid: 'trial', namespace: 'default', name: 'accounts', engine: 'PostgreSQL', engineVersion: '18' },

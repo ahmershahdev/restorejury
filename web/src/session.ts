@@ -9,6 +9,7 @@ export interface BrowserSession {
 
 export async function loadSession(signal: AbortSignal): Promise<BrowserSession> {
   const response = await fetch('/session', { cache: 'no-store', credentials: 'same-origin', signal })
+  if (response.status === 429) throw new Error('Request limit reached. Please retry shortly.')
   if (!response.ok) throw new Error('Unable to load sign-in options.')
   return response.json() as Promise<BrowserSession>
 }
