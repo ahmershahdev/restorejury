@@ -9,10 +9,12 @@ import java.util.UUID;
 
 import dev.ahmershah.restorejury.core.RunEvidence;
 import dev.ahmershah.restorejury.core.Phase;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
@@ -164,6 +166,38 @@ public class EvidenceRepository {
 			.stream()
 			.map(payload -> this.json.readValue(payload, RunEvidence.class))
 			.toList();
+	}
+
+	public List<ReportEntry> report(String uid, OffsetDateTime from, OffsetDateTime until) {
+		return this.jdbc
+			.sql("""
+					WITH selected AS (
+					    SELECT payload::text AS payload, chain_index, previous_hash, evidence_hash
+					    FROM run_evidence WHERE trial_uid = :uid AND finished_at >= :from AND finished_at < :until
+					    ORDER BY finished_at, run_id LIMIT 501
+					), sized AS (
+					    SELECT *, count(*) OVER () > 500 OR sum(octet_length(payload)) OVER () > 8388608 AS oversized
+					    FROM selected
+					)
+					SELECT CASE WHEN oversized THEN NULL ELSE payload END AS payload, chain_index, previous_hash, evidence_hash
+					FROM sized ORDER BY chain_index
+					""")
+			.param("uid", uid)
+			.param("from", from)
+			.param("until", until)
+			.query((row, number) -> {
+				String payload = row.getString("payload");
+				if (payload == null) {
+					throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE,
+							"Choose a shorter report date range");
+				}
+				return new ReportEntry(this.json.readValue(payload, RunEvidence.class), row.getLong("chain_index"),
+						row.getString("previous_hash"), row.getString("evidence_hash"));
+			})
+			.list();
+	}
+
+	public record ReportEntry(RunEvidence evidence, long chainIndex, String previousHash, String evidenceHash) {
 	}
 
 	private record RunRow(RunEvidence evidence, String finishedAt) {
