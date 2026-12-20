@@ -2,6 +2,7 @@ import argparse
 import base64
 import json
 import re
+import sys
 from pathlib import Path
 
 import yaml
@@ -44,10 +45,9 @@ def owned_crd(crd, resources):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("manifest", type=Path)
     parser.add_argument("--version", default="0.1.0")
     args = parser.parse_args()
-    objects = [obj for obj in yaml.safe_load_all(args.manifest.read_text(encoding="utf-8")) if obj]
+    objects = [obj for obj in yaml.safe_load_all(sys.stdin) if obj]
     deployment = next(obj for obj in objects if obj["kind"] == "Deployment")
     image = deployment["spec"]["template"]["spec"]["containers"][0]["image"]
     role = next(obj for obj in objects if obj["kind"] == "Role")

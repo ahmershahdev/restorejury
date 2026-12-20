@@ -126,7 +126,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/bundle-venv"
           "$RUNNER_TEMP/bundle-venv/bin/pip" install PyYAML==6.0.3
           "$RUNNER_TEMP/linux-amd64/helm" template restorejury charts/restorejury --set api.enabled=false --include-crds > "$RUNNER_TEMP/bundle.yaml"
-          "$RUNNER_TEMP/bundle-venv/bin/python" scripts/generate-bundle.py "$RUNNER_TEMP/bundle.yaml"
+          "$RUNNER_TEMP/bundle-venv/bin/python" scripts/generate-bundle.py < "$RUNNER_TEMP/bundle.yaml"
           git diff --exit-code -- bundle/generated
           "$RUNNER_TEMP/operator-sdk" bundle validate bundle/generated
           "$RUNNER_TEMP/operator-sdk" scorecard bundle/generated --wait-time 300s
