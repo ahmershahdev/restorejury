@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import dev.ahmershah.restorejury.api.notification.NotificationOutbox;
 import dev.ahmershah.restorejury.core.RunEvidence;
 import dev.ahmershah.restorejury.core.Phase;
 import org.springframework.http.HttpStatus;
@@ -26,10 +27,14 @@ public class EvidenceRepository {
 
 	private final TransactionTemplate transactions;
 
-	public EvidenceRepository(JdbcClient jdbc, JsonMapper json, PlatformTransactionManager transactionManager) {
+	private final NotificationOutbox notifications;
+
+	public EvidenceRepository(JdbcClient jdbc, JsonMapper json, PlatformTransactionManager transactionManager,
+			NotificationOutbox notifications) {
 		this.jdbc = jdbc;
 		this.json = json;
 		this.transactions = new TransactionTemplate(transactionManager);
+		this.notifications = notifications;
 	}
 
 	public boolean save(RunEvidence evidence) {
@@ -66,6 +71,7 @@ public class EvidenceRepository {
 				.param("index", head.index() + 1)
 				.param("hash", inserted.orElseThrow())
 				.update();
+			this.notifications.enqueueIfChanged(evidence.id());
 			return true;
 		}
 		boolean identical = this.jdbc

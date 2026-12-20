@@ -7,6 +7,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
 import dev.ahmershah.restorejury.api.ApiApplication;
+import dev.ahmershah.restorejury.api.notification.NotificationOutbox;
 import dev.ahmershah.restorejury.core.CheckResult;
 import dev.ahmershah.restorejury.core.Phase;
 import dev.ahmershah.restorejury.core.RunEvidence;
@@ -68,7 +69,7 @@ class EvidenceRepositoryTests {
 		Flyway.configure().dataSource(dataSource).load().migrate();
 		var manager = new DataSourceTransactionManager(dataSource);
 		transactions = new TransactionTemplate(manager);
-		repository = new EvidenceRepository(jdbc, json, manager);
+		repository = new EvidenceRepository(jdbc, json, manager, new NotificationOutbox(jdbc, "", ""));
 		verifier = new EvidenceVerifier(jdbc);
 	}
 
@@ -119,6 +120,77 @@ class EvidenceRepositoryTests {
 						"--spring.datasource.username=" + postgres.getUsername(),
 						"--spring.datasource.password=" + postgres.getPassword(), "--spring.main.banner-mode=off",
 						"--logging.level.root=WARN"));
+	}
+
+	@Test
+	void queuesOnlyNewerChangedVerdictsAndLeasesEachChannelInOrder() throws Exception {
+		var outbox = new NotificationOutbox(jdbc, "https://fixture.invalid", "fixture@example.invalid");
+		var source = new EvidenceRepository(jdbc, JsonMapper.builder().build(), transactions.getTransactionManager(),
+				outbox);
+		String uid = UUID.randomUUID().toString();
+		var trial = new RunEvidence.Trial(uid, "default", "notifications", 1, "PostgreSQL", "18", null, "UTC", 300);
+		var first = notificationEvidence(trial, Phase.Passed, "2026-12-20T09:00:01Z");
+		var changed = notificationEvidence(trial, Phase.Failed, "2026-12-20T09:00:02Z");
+		var later = notificationEvidence(trial, Phase.Passed, "2026-12-20T09:00:03Z");
+		assertTrue(source.save(first));
+		try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+			Callable<Boolean> save = () -> source.save(changed);
+			int inserts = 0;
+			for (var result : executor.invokeAll(List.of(save, save, save))) {
+				if (result.get()) {
+					inserts++;
+				}
+			}
+			assertEquals(1, inserts);
+		}
+		assertTrue(source.save(later));
+		assertTrue(source.save(notificationEvidence(trial, Phase.Error, "2026-12-20T09:00:00Z")));
+		assertTrue(source.save(notificationEvidence(trial, Phase.Passed, "2026-12-20T09:00:04Z")));
+		assertEquals(4,
+				jdbc.sql("SELECT count(*) FROM notification_outbox WHERE trial_uid = :uid")
+					.param("uid", uid)
+					.query(Integer.class)
+					.single());
+		var webhook = outbox.claim("webhook").orElseThrow();
+		assertEquals(changed.id(), webhook.runId());
+		assertEquals(Phase.Passed, webhook.previousVerdict());
+		assertTrue(outbox.claim("webhook").isEmpty());
+		var email = outbox.claim("email").orElseThrow();
+		assertEquals(changed.id(), email.runId());
+		jdbc.sql(
+				"UPDATE notification_outbox SET lease_until = now() - interval '1 second' WHERE run_id = :id AND channel = 'email'")
+			.param("id", changed.id())
+			.update();
+		var reclaimed = outbox.claim("email").orElseThrow();
+		assertFalse(outbox.delivered(email));
+		assertTrue(outbox.delivered(reclaimed));
+		assertTrue(outbox.retry(webhook, "FixtureFailure"));
+		assertTrue(outbox.claim("webhook").isEmpty());
+		jdbc.sql("UPDATE notification_outbox SET available_at = now() WHERE run_id = :id AND channel = 'webhook'")
+			.param("id", changed.id())
+			.update();
+		var retried = outbox.claim("webhook").orElseThrow();
+		assertEquals(2, retried.attempts());
+		assertFalse(outbox.delivered(webhook));
+		assertTrue(outbox.delivered(retried));
+		assertEquals(later.id(), outbox.claim("webhook").orElseThrow().runId());
+		var rolledBack = notificationEvidence(trial, Phase.Error, "2026-12-20T09:00:05Z");
+		transactions.executeWithoutResult(transaction -> {
+			source.save(rolledBack);
+			transaction.setRollbackOnly();
+		});
+		assertTrue(source.find(rolledBack.id()).isEmpty());
+		assertEquals(0,
+				jdbc.sql("SELECT count(*) FROM notification_outbox WHERE run_id = :id")
+					.param("id", rolledBack.id())
+					.query(Integer.class)
+					.single());
+		assertTrue(verifier.verify().valid());
+	}
+
+	private static RunEvidence notificationEvidence(RunEvidence.Trial trial, Phase phase, String finishedAt) {
+		return new RunEvidence(UUID.randomUUID(), trial, "notify-run", phase, "Fixture", null, finishedAt, List.of(),
+				Map.of(), null);
 	}
 
 	@Test
