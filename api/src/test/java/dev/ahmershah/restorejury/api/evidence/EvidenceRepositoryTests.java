@@ -165,6 +165,7 @@ class EvidenceRepositoryTests {
 		assertFalse(outbox.delivered(email));
 		assertTrue(outbox.delivered(reclaimed));
 		assertTrue(outbox.retry(webhook, "FixtureFailure"));
+		assertFalse(outbox.retry(webhook, "x".repeat(101)));
 		assertTrue(outbox.claim("webhook").isEmpty());
 		jdbc.sql("UPDATE notification_outbox SET available_at = now() WHERE run_id = :id AND channel = 'webhook'")
 			.param("id", changed.id())
@@ -172,6 +173,16 @@ class EvidenceRepositoryTests {
 		var retried = outbox.claim("webhook").orElseThrow();
 		assertEquals(2, retried.attempts());
 		assertFalse(outbox.delivered(webhook));
+		assertTrue(outbox.retry(retried, "x".repeat(101)));
+		assertEquals(100, jdbc
+			.sql("SELECT length(last_error) FROM notification_outbox WHERE run_id = :id AND channel = 'webhook'")
+			.param("id", changed.id())
+			.query(Integer.class)
+			.single());
+		jdbc.sql("UPDATE notification_outbox SET available_at = now() WHERE run_id = :id AND channel = 'webhook'")
+			.param("id", changed.id())
+			.update();
+		retried = outbox.claim("webhook").orElseThrow();
 		assertTrue(outbox.delivered(retried));
 		assertEquals(later.id(), outbox.claim("webhook").orElseThrow().runId());
 		var rolledBack = notificationEvidence(trial, Phase.Error, "2026-12-20T09:00:05Z");
