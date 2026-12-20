@@ -66,7 +66,9 @@ input::placeholder { color: #879684; }
 .integrity-result { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px; }
 .integrity-result code { display: block; color: var(--muted); overflow-wrap: anywhere; margin-top: 7px; }
 @media (max-width: 650px) {
-  .account-actions > span { display: none; }
+  .topbar.signed-in { height: auto; min-height: 70px; padding: 14px 0; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .account-actions { width: 100%; justify-content: space-between; gap: 10px; }
+  .account-actions > span { min-width: 0; }
   .integrity-heading { flex-direction: column; align-items: flex-start; }
 }
 .secondary { background: var(--surface); color: #e9eee8; font-weight: 700; padding: 10px 16px; }
