@@ -25,3 +25,8 @@ api:
     limits:
       cpu: "1"
       memory: 1Gi
+ingress:
+  enabled: false
+  className: ""
+  host: restorejury.ahmershah.dev
+  tlsSecret: ""

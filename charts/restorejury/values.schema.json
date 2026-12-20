@@ -30,6 +30,17 @@
         "stagingSize": {"type": "string", "minLength": 1}
       }
     },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "className", "host", "tlsSecret"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "className": {"type": "string"},
+        "host": {"type": "string", "minLength": 1, "pattern": "^[a-z0-9.-]+$"},
+        "tlsSecret": {"$ref": "#/definitions/secret"}
+      }
+    },
     "api": {
       "type": "object",
       "additionalProperties": false,

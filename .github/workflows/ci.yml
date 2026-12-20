@@ -34,6 +34,7 @@ jobs:
           helm="$RUNNER_TEMP/linux-amd64/helm"
           "$helm" lint charts/restorejury --set api.existingSecret=fixture
           "$helm" lint charts/restorejury --set api.enabled=false
+          "$helm" lint charts/restorejury --set api.existingSecret=fixture --set ingress.enabled=true --set ingress.tlsSecret=fixture-tls
           "$helm" template restorejury charts/restorejury --include-crds --set api.existingSecret=fixture > "$RUNNER_TEMP/chart.yaml"
           kubectl apply --dry-run=server -f "$RUNNER_TEMP/chart.yaml"
           python3 -m venv "$RUNNER_TEMP/crd-venv"
@@ -58,6 +59,50 @@ jobs:
       - name: Inspect sandbox denials on failure
         if: failure()
         run: sudo dmesg | grep -i 'apparmor=.*denied' | tail -50 || true
+
+  packaging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          cluster_name: restorejury-package
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: web
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: ./mvnw --batch-mode package -DskipTests
+      - name: Build and load images
+        run: |
+          docker buildx build --platform linux/amd64 --provenance=false --load -f operator/Dockerfile -t restorejury-operator:ci .
+          docker buildx build --platform linux/amd64 --provenance=false --load -f api/Dockerfile -t restorejury-api:ci .
+          kind load docker-image restorejury-operator:ci restorejury-api:ci --name restorejury-package
+      - name: Verify installed chart
+        run: |
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o "$RUNNER_TEMP/helm.tar.gz"
+          echo "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  $RUNNER_TEMP/helm.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP"
+          HELM="$RUNNER_TEMP/linux-amd64/helm" bash scripts/check-chart-install.sh
+      - name: Inspect failed chart installation
+        if: failure()
+        run: |
+          kubectl get pods,events -A
+          kubectl -n restorejury-system get restoretrials,trialruns -o yaml || true
+          kubectl -n restorejury-system logs deployment/restorejury-operator --tail=100 || true
+          kubectl -n restorejury-system logs deployment/restorejury-api --tail=100 || true
 
   java:
     runs-on: ubuntu-latest
