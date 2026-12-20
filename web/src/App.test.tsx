@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App, TokenForm } from './App'
-import { duration, fetchTrials } from './evidence'
+import { duration, fetchEvidence, fetchTrials } from './evidence'
 import { RunContent } from './RunDetail'
 import { loadSession, sessionPost } from './session'
 
@@ -47,6 +47,50 @@ test('distinguishes unavailable and zero durations', () => {
 test('reports a rate-limit retry interval from the API', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 429, headers: { 'Retry-After': '12' } })))
   await expect(fetchTrials(null, new AbortController().signal)).rejects.toThrow('Retry in 12 seconds')
+})
+
+test.each([
+  [401, 'fixture', 'Your read token was rejected'],
+  [403, null, 'Your session cannot access evidence'],
+  [429, null, 'Retry in a few seconds'],
+  [503, null, 'The evidence API returned 503'],
+] as const)('reports evidence HTTP %s errors', async (status, token, message) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status })))
+  await expect(fetchEvidence('trials', token, new AbortController().signal)).rejects.toThrow(message)
+})
+
+test('deduplicates inventory and detects a repeated cursor', async () => {
+  const first = { trial: { uid: 'trial' }, lastRunId: 'first' }
+  const latest = { trial: { uid: 'trial' }, lastRunId: 'second' }
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ items: [first], nextCursor: 'next' }))
+    .mockResolvedValueOnce(Response.json({ items: [latest], nextCursor: null }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(fetchTrials(null, new AbortController().signal)).resolves.toEqual([latest])
+  fetch.mockImplementation(() => Promise.resolve(Response.json({ items: [], nextCursor: 'same' })))
+  await expect(fetchTrials(null, new AbortController().signal)).rejects.toThrow('repeated page')
+})
+
+test.each([[60, '1m 0s'], [3599, '59m 59s'], [3600, '1h 0m'], [86399, '23h 59m']] as const)(
+  'formats %s seconds as %s', (seconds, expected) => expect(duration(seconds)).toBe(expected),
+)
+
+test.each([[429, 'Request limit reached'], [503, 'Unable to load sign-in options']] as const)(
+  'reports session HTTP %s errors', async (status, message) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status })))
+    await expect(loadSession(new AbortController().signal)).rejects.toThrow(message)
+  },
+)
+
+test.each([
+  { authenticated: false, csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'csrf' },
+  { authenticated: true, csrfHeader: null, csrfToken: 'csrf' },
+  { authenticated: true, csrfHeader: 'X-CSRF-TOKEN', csrfToken: null },
+])('rejects a missing or expired CSRF session before sending a request', async fields => {
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  await expect(sessionPost('/logout', { oidcEnabled: true, name: 'fixture', role: 'viewer', ...fields }))
+    .rejects.toThrow('Your session has expired')
+  expect(fetch).not.toHaveBeenCalled()
 })
 
 test('renders run phase measurements, checks and escaped activity', () => {

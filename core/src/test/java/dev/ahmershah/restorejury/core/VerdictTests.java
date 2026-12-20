@@ -5,6 +5,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class VerdictTests {
 
@@ -16,6 +17,15 @@ class VerdictTests {
 	@Test
 	void mismatchFails() {
 		assertEquals(Phase.Failed, Verdict.fromChecks(List.of(check(Phase.Passed), check(Phase.Failed))).phase());
+		var first = new CheckResult("first", Phase.Failed, "Mismatch", 1);
+		assertEquals(new Verdict(Phase.Failed, "first: Mismatch"),
+				Verdict.fromChecks(List.of(first, check(Phase.Failed))));
+	}
+
+	@Test
+	void rejectsNonterminalResults() {
+		assertThrows(IllegalArgumentException.class, () -> check(Phase.Pending));
+		assertThrows(IllegalArgumentException.class, () -> new Verdict(Phase.Restoring, "Incomplete"));
 	}
 
 	@Test

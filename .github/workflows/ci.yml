@@ -56,6 +56,12 @@ jobs:
       - run: ./mvnw --batch-mode verify
         env:
           RESTOREJURY_KIND_TEST: 'true'
+      - name: Publish Java coverage reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java-coverage
+          path: '*/target/site/jacoco/'
+          if-no-files-found: error
       - name: Inspect sandbox denials on failure
         if: failure()
         run: sudo dmesg | grep -i 'apparmor=.*denied' | tail -50 || true
@@ -193,7 +199,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:coverage
+      - name: Publish web coverage reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-coverage
+          path: web/coverage/
+          if-no-files-found: error
       - run: npm run build
       - run: npm run browser:install -- --with-deps chromium
       - run: npm run test:browser

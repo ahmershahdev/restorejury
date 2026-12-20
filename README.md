@@ -135,6 +135,9 @@ executable JAR includes the production dashboard, served on the same origin at `
 per response; content-hashed assets are cached for one year and evidence responses are never stored by HTTP caches.
 For the web workspace, run `npm ci --ignore-scripts` inside `web/` followed by `npm run lint`,
 `npm run typecheck` and `npm test`.
+Java verification generates JaCoCo reports at each module's `target/site/jacoco/index.html`. The core module
+requires 100% line and branch coverage. Run `npm run test:coverage` in `web/` for the web coverage report at
+`coverage/index.html`. CI publishes the Java and web reports as workflow artifacts.
 Run `npm run browser:install -- chromium` and `npm run test:browser` for the keyboard, responsive, accessible-role,
 contrast and report-download browser tests. The tests use local fixture responses and axe WCAG 2.1 AA checks.
 For the production workload, build the web and API as above, then run
