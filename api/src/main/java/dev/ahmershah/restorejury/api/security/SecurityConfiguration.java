@@ -70,11 +70,11 @@ public class SecurityConfiguration {
 		return http
 			.authorizeHttpRequests(authorize -> authorize.dispatcherTypeMatchers(DispatcherType.ERROR)
 				.permitAll()
-				.requestMatchers(HttpMethod.GET, "/", "/dashboard", "/assets/**", "/favicon.svg", "/robots.txt",
-						"/sitemap.xml", "/llms.txt", "/llms-full.txt")
+				.requestMatchers(HttpMethod.GET, "/", "/dashboard", "/runs/*", "/assets/**", "/favicon.svg",
+						"/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt")
 				.permitAll()
-				.requestMatchers(HttpMethod.HEAD, "/", "/dashboard", "/assets/**", "/favicon.svg", "/robots.txt",
-						"/sitemap.xml", "/llms.txt", "/llms-full.txt")
+				.requestMatchers(HttpMethod.HEAD, "/", "/dashboard", "/runs/*", "/assets/**", "/favicon.svg",
+						"/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt")
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/actuator/health")
 				.permitAll()

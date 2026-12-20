@@ -233,6 +233,21 @@ items:
                         type: integer
                         format: int64
                         minimum: 0
+                    events:
+                      type: array
+                      maxItems: 8
+                      items:
+                        type: object
+                        required: [occurredAt, phase, message]
+                        properties:
+                          occurredAt:
+                            type: string
+                            format: date-time
+                          phase: *phase
+                          message:
+                            type: string
+                            minLength: 1
+                            maxLength: 2048
                     dataAge:
                       type: object
                       required: [newestDataAt, seconds]

@@ -88,6 +88,10 @@ class TrialRunReconcilerTests {
 				Map.of("Pending", 2000L, "Fetching", 2000L, "Restoring", 2000L, "Checking", 2000L, "Cleaning", 2000L),
 				run.getStatus().phaseDurationsMillis());
 		assertEquals(new TrialRun.DataAge(CLOCK.instant().minusSeconds(60).toString(), 68L), run.getStatus().dataAge());
+		assertEquals(
+				List.of(Phase.Pending, Phase.Fetching, Phase.Restoring, Phase.Checking, Phase.Cleaning, Phase.Passed),
+				run.getStatus().events().stream().map(RunEvidence.Event::phase).toList());
+		assertEquals(CLOCK.instant().plusSeconds(10).toString(), run.getStatus().events().getLast().occurredAt());
 	}
 
 	@Test
@@ -142,6 +146,8 @@ class TrialRunReconcilerTests {
 		assertEquals(Phase.Passed, run.getStatus().phase());
 		assertTrue(run.getStatus().evidencePublished());
 		assertEquals(attempts.getFirst(), attempts.getLast());
+		assertEquals(List.of(new RunEvidence.Event(CLOCK.instant().toString(), Phase.Passed, "All checks passed")),
+				attempts.getFirst().events());
 		assertEquals(List.of("cleanup"), this.execution.actions);
 	}
 

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
@@ -165,7 +166,7 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 					: new RunEvidence.DataAge(status.dataAge().newestDataAt(), status.dataAge().seconds());
 			this.publisher.publish(new RunEvidence(UUID.fromString(metadata.getUid()), identity, metadata.getName(),
 					status.verdict() == null ? status.phase() : status.verdict(), status.reason(), status.startedAt(),
-					status.finishedAt(), status.checks(), status.phaseDurationsMillis(), age));
+					status.finishedAt(), status.checks(), status.phaseDurationsMillis(), age, status.events()));
 			return true;
 		}
 		catch (IOException | RuntimeException ex) {
@@ -211,16 +212,19 @@ public class TrialRunReconciler implements Reconciler<TrialRun>, Cleaner<TrialRu
 		Instant now = this.clock.instant();
 		Status previous = run.getStatus();
 		var durations = new LinkedHashMap<String, Long>();
+		var events = new ArrayList<RunEvidence.Event>();
 		if (previous != null) {
 			durations.putAll(previous.phaseDurationsMillis());
+			events.addAll(previous.events());
 			if (previous.phase() != null && previous.phaseStartedAt() != null && !previous.phase().isTerminal()) {
 				long elapsed = Duration.between(Instant.parse(previous.phaseStartedAt()), now).toMillis();
 				durations.put(previous.phase().name(), Math.max(0, elapsed));
 			}
 		}
+		events.add(new RunEvidence.Event(now.toString(), phase, reason));
 		return new Status(phase, reason, started == null ? null : started.toString(),
 				phase.isTerminal() ? now.toString() : null, verdict, checks, phase.isTerminal() ? null : now.toString(),
-				durations, age);
+				durations, age, false, events);
 	}
 
 	private DataAge measureDataAge(TrialExecution selected, TrialRun run, Instant started)

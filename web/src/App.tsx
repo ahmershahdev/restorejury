@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
 import { Overview } from './Overview'
+import { RunDetail } from './RunDetail'
 
 export function Brand() {
   return (
@@ -13,21 +14,34 @@ export function Brand() {
 export function App() {
   const [token, setToken] = useState('')
   const [connected, setConnected] = useState(false)
+  const [path, setPath] = useState(() => typeof window === 'undefined' ? '/' : window.location.pathname)
 
   function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    window.history.pushState(null, '', '/dashboard')
+    const target = path.startsWith('/runs/') ? path : '/dashboard'
+    window.history.pushState(null, '', target)
+    setPath(target)
     setConnected(true)
   }
 
   function disconnect() {
     window.history.replaceState(null, '', '/')
+    setPath('/')
     setConnected(false)
     setToken('')
   }
 
+  function navigate(event: MouseEvent<HTMLAnchorElement>, target: string) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    window.history.pushState(null, '', target)
+    setPath(target)
+    window.scrollTo(0, 0)
+  }
+
   useEffect(() => {
     function navigate() {
+      setPath(window.location.pathname)
       if (window.location.pathname === '/') {
         setConnected(false)
         setToken('')
@@ -44,7 +58,9 @@ export function App() {
         <Brand />
         {connected && <button className="secondary" onClick={disconnect}>Disconnect</button>}
       </header>
-      {connected ? <Overview token={token} /> : (
+      {connected ? path.startsWith('/runs/') ? (
+        <RunDetail key={path} id={path.slice('/runs/'.length)} token={token} navigate={navigate} />
+      ) : <Overview token={token} navigate={navigate} /> : (
         <main id="main" className="welcome">
           <section className="welcome-copy">
             <p className="eyebrow">Database recovery intelligence</p>

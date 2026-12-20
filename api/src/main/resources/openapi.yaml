@@ -238,6 +238,17 @@ components:
           additionalProperties: {type: integer, format: int64, minimum: 0}
         dataAge:
           anyOf: [{$ref: '#/components/schemas/DataAge'}, {type: 'null'}]
+        events:
+          type: array
+          maxItems: 8
+          description: Timestamped activity events from the operator, when recorded.
+          items:
+            type: object
+            required: [occurredAt, phase, message]
+            properties:
+              occurredAt: {type: string, format: date-time}
+              phase: {type: string, enum: [Pending, Fetching, Restoring, Checking, Cleaning, Passed, Failed, Error]}
+              message: {type: string, maxLength: 2048}
     TrialSummary:
       type: object
       required: [trial, lastRunId, lastVerdict, lastFinishedAt]

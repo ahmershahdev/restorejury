@@ -9,6 +9,22 @@ export interface TrialSummary {
   recoveryTimeMillis: number | null
 }
 
+export type Phase = 'Pending' | 'Fetching' | 'Restoring' | 'Checking' | 'Cleaning' | Verdict
+
+export interface RunEvidence {
+  id: string
+  trial: TrialSummary['trial']
+  runName: string
+  verdict: Verdict
+  reason: string
+  startedAt: string | null
+  finishedAt: string
+  checks: { name: string; phase: Verdict; reason: string; durationMillis: number }[]
+  phaseDurationsMillis: Partial<Record<Phase, number>>
+  dataAge: TrialSummary['dataAge']
+  events?: { occurredAt: string; phase: Phase; message: string }[]
+}
+
 interface Page<T> { items: T[]; nextCursor: string | null }
 
 export async function fetchEvidence<T>(path: string, token: string, signal: AbortSignal): Promise<T> {
@@ -40,6 +56,7 @@ export async function fetchTrials(token: string, signal: AbortSignal): Promise<T
 
 export function duration(seconds: number | null): string {
   if (seconds === null) return 'Unavailable'
+  if (seconds > 0 && seconds < 1) return `${Math.round(seconds * 1000)}ms`
   if (seconds < 60) return `${Number(seconds.toFixed(1))}s`
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`

@@ -20,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class DashboardController {
 
-	@GetMapping({ "/", "/dashboard" })
+	@GetMapping({ "/", "/dashboard", "/runs/{id}" })
 	public ResponseEntity<String> dashboard(HttpServletRequest request) throws IOException {
 		var index = new ClassPathResource("web/index.html");
 		if (!index.exists()) {
@@ -35,16 +35,19 @@ public class DashboardController {
 					+ "' 'strict-dynamic'; style-src 'self' 'nonce-" + nonce
 					+ "'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 			.header("Referrer-Policy", "strict-origin-when-cross-origin");
-		if (request.getServletPath().equals("/dashboard")) {
+		if (!request.getServletPath().equals("/")) {
 			response.header("X-Robots-Tag", "noindex, nofollow");
+			String runCrumb = request.getServletPath().startsWith("/runs/")
+					? ", {\"@type\":\"ListItem\",\"position\":3,\"name\":\"Run evidence\"}" : "";
 			html = html.replace("</head>",
 					"""
-							<script type="application/ld+json" nonce="__RESTOREJURY_NONCE__">
-							{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
-							{"@type":"ListItem","position":1,"name":"Home","item":"https://restorejury.ahmershah.dev/"},
-							{"@type":"ListItem","position":2,"name":"Recovery overview","item":"https://restorejury.ahmershah.dev/dashboard"}]}
-							</script></head>
-							""");
+									<script type="application/ld+json" nonce="__RESTOREJURY_NONCE__">
+									{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
+									{"@type":"ListItem","position":1,"name":"Home","item":"https://restorejury.ahmershah.dev/"},
+							{"@type":"ListItem","position":2,"name":"Recovery overview","item":"https://restorejury.ahmershah.dev/dashboard"}%s]}
+									</script></head>
+							"""
+						.formatted(runCrumb));
 		}
 		return response.body(html.replace("__RESTOREJURY_NONCE__", nonce));
 	}
