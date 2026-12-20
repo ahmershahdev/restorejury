@@ -19,6 +19,10 @@ manual, so they are skipped, and nobody can show an auditor when the last one pa
 
 ## Status
 
+RestoreJury [v1.0.0](https://github.com/ahmershahdev/restorejury/releases/tag/v1.0.0) is published.
+The release includes signed container images for Linux AMD64 and ARM64, the OCI Helm chart, the operator bundle
+and archive checksums. See [release verification](docs/release.md) for the registry references and signature identity.
+
 PostgreSQL and MySQL trials are implemented and exercised on kind. The backup fetcher streams S3-compatible objects and
 publishes the local file only after SHA-256
 verification. The tasks for each milestone are in [docs/roadmap.md](docs/roadmap.md).
@@ -98,7 +102,7 @@ deduplicate using the stable run event ID. `RESTOREJURY_NOTIFY_POLL` controls th
 ### Local development
 
 The Helm chart in `charts/restorejury` installs the operator, CRDs and optional evidence API.
-Published release charts pin the verified image digests.
+The chart and the published release pin the verified image digests.
 Set `api.existingSecret` to the API configuration Secret, and list backup and encryption Secrets in
 `operator.backupSecretNames`. Override the chart image references to use locally built images.
 For HTTPS access, enable `ingress.enabled` and configure `ingress.className`, `ingress.host` and
