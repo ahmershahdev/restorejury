@@ -2,6 +2,7 @@ package dev.ahmershah.restorejury.operator.workspace;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -55,23 +56,34 @@ public final class PostgresChecks {
 	}
 
 	public List<CheckResult> run(TrialRun run, Duration timeout) throws IOException {
-		var pod = this.client.pods().inNamespace(RunWorkspace.namespaceName(run)).withName(PostgresPod.NAME);
-		var commands = new PodCommands(pod);
+		var commands = commands(run);
 		var setup = commands.execute(timeout, "psql", "-Xq", "--set=ON_ERROR_STOP=on", "--dbname=trial", "-c",
 				READER_SETUP);
 		if (setup.code() != 0) {
 			throw new IOException("Could not configure the restricted database reader");
 		}
 		List<CheckResult> results = new ArrayList<>();
-		Duration checkTimeout = timeout.compareTo(Duration.ofSeconds(10)) < 0 ? timeout : Duration.ofSeconds(10);
 		for (SqlCheck check : run.getSpec().trial().checks()) {
 			long started = System.nanoTime();
-			var result = commands.execute(checkTimeout, "psql", "-XqAt", "--set=ON_ERROR_STOP=on",
-					"--set=VERBOSITY=sqlstate", "--username=restorejury_check", "--dbname=trial", "-c",
-					"/* restorejury check */ " + check.query());
+			var result = query(commands, timeout, check.query());
 			results.add(evaluate(check, result, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)));
 		}
 		return List.copyOf(results);
+	}
+
+	Instant dataTimestamp(TrialRun run, Duration timeout) throws IOException {
+		return DatabaseWorkspace.readTimestamp(query(commands(run), timeout, run.getSpec().trial().dataAgeQuery()));
+	}
+
+	private PodCommands commands(TrialRun run) {
+		return new PodCommands(
+				this.client.pods().inNamespace(RunWorkspace.namespaceName(run)).withName(PostgresPod.NAME));
+	}
+
+	private static PodCommands.Result query(PodCommands commands, Duration timeout, String sql) throws IOException {
+		Duration checkTimeout = timeout.compareTo(Duration.ofSeconds(10)) < 0 ? timeout : Duration.ofSeconds(10);
+		return commands.execute(checkTimeout, "psql", "-XqAt", "--set=ON_ERROR_STOP=on", "--set=VERBOSITY=sqlstate",
+				"--username=restorejury_check", "--dbname=trial", "-c", "/* restorejury check */ " + sql);
 	}
 
 	static CheckResult evaluate(SqlCheck check, PodCommands.Result result, long duration) {

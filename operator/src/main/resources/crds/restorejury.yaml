@@ -83,6 +83,10 @@ items:
                       type: string
                       default: Forbid
                       enum: [Forbid, Allow]
+                    dataAgeQuery:
+                      type: string
+                      minLength: 1
+                      maxLength: 16384
                     checks:
                       type: array
                       minItems: 1
@@ -209,3 +213,24 @@ items:
                     finishedAt:
                       type: string
                       format: date-time
+                    phaseStartedAt:
+                      type: string
+                      format: date-time
+                    phaseDurationsMillis:
+                      type: object
+                      maxProperties: 5
+                      additionalProperties:
+                        type: integer
+                        format: int64
+                        minimum: 0
+                    dataAge:
+                      type: object
+                      required: [newestDataAt, seconds]
+                      properties:
+                        newestDataAt:
+                          type: string
+                          format: date-time
+                        seconds:
+                          type: integer
+                          format: int64
+                          minimum: 0

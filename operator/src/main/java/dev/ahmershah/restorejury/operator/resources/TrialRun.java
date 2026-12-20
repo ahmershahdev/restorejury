@@ -1,6 +1,7 @@
 package dev.ahmershah.restorejury.operator.resources;
 
 import java.util.List;
+import java.util.Map;
 
 import dev.ahmershah.restorejury.core.CheckResult;
 import dev.ahmershah.restorejury.core.Phase;
@@ -17,16 +18,25 @@ public class TrialRun extends CustomResource<TrialRun.Spec, TrialRun.Status> imp
 	}
 
 	public record Status(Phase phase, String reason, String startedAt, String finishedAt, Phase verdict,
-			List<CheckResult> checks) {
+			List<CheckResult> checks, String phaseStartedAt, Map<String, Long> phaseDurationsMillis, DataAge dataAge) {
 
 		public Status {
 			checks = checks == null ? List.of() : List.copyOf(checks);
+			phaseDurationsMillis = phaseDurationsMillis == null ? Map.of() : Map.copyOf(phaseDurationsMillis);
+		}
+
+		public Status(Phase phase, String reason, String startedAt, String finishedAt, Phase verdict,
+				List<CheckResult> checks) {
+			this(phase, reason, startedAt, finishedAt, verdict, checks, null, null, null);
 		}
 
 		public Status(Phase phase, String reason, String startedAt, String finishedAt) {
 			this(phase, reason, startedAt, finishedAt, phase != null && phase.isTerminal() ? phase : null, List.of());
 		}
 
+	}
+
+	public record DataAge(String newestDataAt, long seconds) {
 	}
 
 }

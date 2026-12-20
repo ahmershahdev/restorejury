@@ -3,6 +3,7 @@ package dev.ahmershah.restorejury.operator.workspace;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 import dev.ahmershah.restorejury.core.CheckResult;
@@ -67,6 +68,11 @@ public final class PostgresRestore implements TrialExecution {
 	@Override
 	public List<CheckResult> check(TrialRun run, Duration timeout) throws IOException {
 		return new PostgresChecks(this.client).run(run, timeout);
+	}
+
+	@Override
+	public Instant dataTimestamp(TrialRun run, Duration timeout) throws IOException {
+		return new PostgresChecks(this.client).dataTimestamp(run, timeout);
 	}
 
 	@Override
