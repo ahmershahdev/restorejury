@@ -70,6 +70,14 @@ New runs include a bounded activity log with timestamped operator phase transiti
 operator restarts and is included in stored evidence and printable reports.
 Select a database in the dashboard to inspect its latest run, phase timings, check results and activity log.
 
+For OIDC, configure the Spring Boot client registration named `restorejury` with `openid` scope, the client ID,
+client secret, provider issuer URI and the HTTPS callback URL `/login/oauth2/code/restorejury`. Set
+`RESTOREJURY_OIDC_GROUPS_CLAIM` (default `groups`), `RESTOREJURY_OIDC_VIEWER_GROUP` (default `restorejury-viewer`)
+and `RESTOREJURY_OIDC_OPERATOR_GROUP` (default `restorejury-operator`) to match the signed ID token claims.
+Users in the viewer or operator group can read evidence.
+The `/session` endpoint supplies the role and CSRF token for an authenticated browser session. Machine clients
+continue to use their separate bearer credentials. Session cookies are Secure, HttpOnly and SameSite=Lax by default.
+
 ### Local development
 
 Use Java 21 and Node.js 24 LTS. Build the web application with `npm ci --ignore-scripts` and `npm run build` inside
