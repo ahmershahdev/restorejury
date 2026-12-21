@@ -62,6 +62,8 @@ def main():
         ["Namespace", "Pod", "PersistentVolumeClaim", "ResourceQuota", "NetworkPolicy"]
     ]
     icon = base64.b64encode((ROOT / "web/public/favicon.svg").read_bytes()).decode()
+    readme = (ROOT / "bundle/README.md").read_text(encoding="utf-8")
+    (BUNDLE / "README.md").write_text(readme, encoding="utf-8")
     csv = {
         "apiVersion": "operators.coreos.com/v1alpha1",
         "kind": "ClusterServiceVersion",
@@ -78,7 +80,7 @@ def main():
                 "artifacthub.io/category": "database",
                 "artifacthub.io/license": "Apache-2.0",
                 "artifacthub.io/changes": "- kind: added\n  description: First stable restore verification operator for PostgreSQL and MySQL.\n",
-                "artifacthub.io/install": (ROOT / "bundle/README.md").read_text(encoding="utf-8").split(
+                "artifacthub.io/install": readme.split(
                     "## Install using OLM\n\n", 1)[1].split("\n## Verify the bundle", 1)[0],
                 "artifacthub.io/screenshots": yaml.safe_dump([
                     {"title": title, "url": f"{REPO.replace('github.com', 'raw.githubusercontent.com')}/main/docs/images/{name}.png"}
@@ -90,7 +92,7 @@ def main():
         },
         "spec": {
             "displayName": "RestoreJury",
-            "description": (ROOT / "bundle/README.md").read_text(encoding="utf-8"),
+            "description": readme,
             "version": args.version,
             "minKubeVersion": "1.30.0",
             "maturity": "stable",
