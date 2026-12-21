@@ -4,6 +4,8 @@ config:
     tables: false
     code_blocks: false
   MD041: false
+  MD033:
+    allowed_elements: [p, img, h1, strong, a]
 globs:
   - "**/*.md"
 ignores:
