@@ -16,7 +16,8 @@
   <a href="https://github.com/ahmershahdev/restorejury/wiki">Documentation</a> ·
   <a href="docs/demo.md">Quick start</a> ·
   <a href="https://artifacthub.io/packages/helm/restorejury/restorejury">Artifact Hub (Helm)</a> ·
-  <a href="https://artifacthub.io/packages/olm/restorejury-operator/restorejury">Artifact Hub (OLM)</a>
+  <a href="https://artifacthub.io/packages/olm/restorejury-operator/restorejury">Artifact Hub (OLM)</a> ·
+  <a href="https://ahmershah.dev/projects/restorejury">Project portfolio</a>
 </p>
 
 RestoreJury automatically restores PostgreSQL and MySQL database backups on a schedule, checks the recovered data,
@@ -226,6 +227,12 @@ See the [roadmap](docs/roadmap.md) and [release verification](docs/release.md).
 | [GitHub wiki](https://github.com/ahmershahdev/restorejury/wiki) | Complete technical and operational documentation |
 | [Operate](docs/operate.md) · [Troubleshoot](docs/troubleshoot.md) | Trial definitions, reports and diagnosis |
 | [OpenAPI](api/src/main/resources/openapi.yaml) | REST API endpoint and schema reference |
+| [Project page](https://ahmershah.dev/projects/restorejury) | Screenshots, engineering details and package links |
+| [Narrated walkthrough](https://ahmershah.dev/projects/restorejury/walkthrough-720.mp4) | Recovery dashboard and synthetic evidence (1:34) |
+| [Case study](https://ahmershah.dev/blogs/restorejury-case-study-database-restore-verification) | Architecture, failure testing, evidence and lessons learned |
+| [Engineering article](https://ahmershah.dev/blogs/a-backup-is-only-as-good-as-its-restore) | What restore tests prove and where backup verification breaks |
+
+The portfolio pages are deployed independently of the RestoreJury repository.
 
 ## Contributing
 
