@@ -178,5 +178,5 @@ jobs:
             sha256sum "restorejury-bundle-$version.tar.gz" > SHA256SUMS
           )
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "RestoreJury $GITHUB_REF_NAME" --generate-notes \
-            "$RUNNER_TEMP/release/restorejury-$version.tgz" "$RUNNER_TEMP/release/restorejury-bundle-$version.tar.gz" \
+            "$RUNNER_TEMP/release/restorejury-bundle-$version.tar.gz" \
             "$RUNNER_TEMP/release/SHA256SUMS"
