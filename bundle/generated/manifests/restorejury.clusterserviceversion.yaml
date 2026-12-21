@@ -47,17 +47,23 @@ metadata:
       - title: Connect to the evidence API\n  url: https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/connect.png\n"
 spec:
   displayName: RestoreJury
-  description: "# RestoreJury operator\n\n![RestoreJury OLM operator logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/olm-logo.svg)\n\
+  description: "# RestoreJury operator\n\n![RestoreJury OLM operator logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-olm-logo.svg)\n\
     \nRestoreJury schedules PostgreSQL and MySQL backup restore tests in isolated\
     \ Kubernetes namespaces, checks the\nrecovered data and records verdicts and recovery\
-    \ measurements.\n\n![Recovery overview](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/recovery-overview.png)\n\
-    \n## Operator capabilities\n\n- Schedule restore tests from read-only S3-compatible\
-    \ backup storage.\n- Verify checksums, restore into disposable restricted workspaces\
-    \ and run read-only SQL checks.\n- Report phase, verdict and recovery measurements\
-    \ in Kubernetes custom resource status.\n- Clean up workspaces automatically after\
-    \ each run.\n\n## Install using OLM\n\nUse Kubernetes 1.30+, a NetworkPolicy-capable\
-    \ CNI, a default StorageClass, OLM and Operator SDK.\nPrepare a read-only backup\
-    \ credential file as described in the\n[installation guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/install.md#prepare-credentials).\n\
+    \ measurements.\n\n## Screenshots\n\n| Connect to the evidence API | Recovery\
+    \ overview |\n| :---: | :---: |\n| [![Connection screen](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-connect.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/connect.png)\
+    \ | [![Recovery overview](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-overview.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/recovery-overview.png)\
+    \ |\n| **Restore verdict and timings** | **Check results and evidence reports**\
+    \ |\n| [![Restore verdict and timings](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-run.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png)\
+    \ | [![Check results and evidence reports](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-report.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png)\
+    \ |\n\nSelect a screenshot to view the full-size image.\n\n## Operator capabilities\n\
+    \n- Schedule restore tests from read-only S3-compatible backup storage.\n- Verify\
+    \ checksums, restore into disposable restricted workspaces and run read-only SQL\
+    \ checks.\n- Report phase, verdict and recovery measurements in Kubernetes custom\
+    \ resource status.\n- Clean up workspaces automatically after each run.\n\n##\
+    \ Install using OLM\n\nUse Kubernetes 1.30+, a NetworkPolicy-capable CNI, a default\
+    \ StorageClass, OLM and Operator SDK.\nPrepare a read-only backup credential file\
+    \ as described in the\n[installation guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/install.md#prepare-credentials).\n\
     Create the namespace, apply the workspace admission policy and install the signed\
     \ bundle.\n\n```sh\nkubectl create namespace restorejury-system\nkubectl label\
     \ namespace restorejury-system pod-security.kubernetes.io/enforce=restricted\n\

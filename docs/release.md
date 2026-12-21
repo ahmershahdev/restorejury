@@ -58,10 +58,10 @@ The [Helm publishing workflow](https://github.com/ahmershahdev/restorejury/actio
 publishes and verifies ownership metadata, checks the runtime signatures and signs the new chart version.
 Artifact Hub reads the OLM repository metadata directly from Git.
 
-Verify chart version 1.0.2 with Cosign:
+Verify chart version 1.0.3 with Cosign:
 
 ```sh
-cosign verify ghcr.io/ahmershahdev/restorejury:1.0.2 \
+cosign verify ghcr.io/ahmershahdev/restorejury:1.0.3 \
   --certificate-identity https://github.com/ahmershahdev/restorejury/.github/workflows/publish-helm.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

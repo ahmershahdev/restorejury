@@ -66,7 +66,7 @@ For the published version, install the OCI chart from the registry:
 
 ```sh
 helm upgrade --install restorejury oci://ghcr.io/ahmershahdev/restorejury \
-  --version 1.0.2 --namespace restorejury-system --values values-local.yaml --wait --timeout 5m
+  --version 1.0.3 --namespace restorejury-system --values values-local.yaml --wait --timeout 5m
 ```
 
 The API service is internal to the cluster. Use a local port-forward to validate the dashboard and API:

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" role="img" aria-label="RestoreJury OLM restore reconciliation operator">
+  <rect width="64" height="64" rx="15" fill="#152319"/>
+  <g fill="none" stroke="#b6f36b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 26A21 21 0 0 1 49 16l4 6M53 22V12m0 10H43"/>
+    <path d="M52 38A21 21 0 0 1 15 48l-4-6m0 0v10m0-10h10"/>
+    <ellipse cx="30" cy="24" rx="10" ry="5"/>
+    <path d="M20 24v16c0 2.8 4.5 5 10 5 1.6 0 3.2-.2 4.6-.6M20 32c0 2.8 4.5 5 10 5 1.8 0 3.4-.2 5-.7M40 24v7"/>
+    <path d="m37 39 4.5 4.5L49 35"/>
+  </g>
+</svg>
