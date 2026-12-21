@@ -14,7 +14,9 @@
 <p align="center">
   <a href="https://restorejury.ahmershah.dev/">Dashboard</a> ·
   <a href="https://github.com/ahmershahdev/restorejury/wiki">Documentation</a> ·
-  <a href="docs/demo.md">Quick start</a>
+  <a href="docs/demo.md">Quick start</a> ·
+  <a href="https://artifacthub.io/packages/helm/restorejury/restorejury">Artifact Hub (Helm)</a> ·
+  <a href="https://artifacthub.io/packages/olm/restorejury-operator/restorejury">Artifact Hub (OLM)</a>
 </p>
 
 RestoreJury automatically restores PostgreSQL and MySQL database backups on a schedule, checks the recovered data,
@@ -213,6 +215,8 @@ production workload tests.
 
 [RestoreJury v1.0.0](https://github.com/ahmershahdev/restorejury/releases/tag/v1.0.0) is published with signed AMD64
 and ARM64 images, SPDX SBOMs, an OCI Helm chart and an OLM bundle. The repositories are registered on Artifact Hub.
+The [Helm chart](https://artifacthub.io/packages/helm/restorejury/restorejury) and
+[OLM operator](https://artifacthub.io/packages/olm/restorejury-operator/restorejury) package pages are indexed periodically.
 See the [roadmap](docs/roadmap.md) and [release verification](docs/release.md).
 
 ## Documentation
