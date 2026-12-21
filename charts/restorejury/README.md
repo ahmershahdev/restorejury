@@ -1,11 +1,19 @@
 # RestoreJury
 
-![RestoreJury Helm chart logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/helm-logo.svg)
+![RestoreJury Helm chart logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-helm-logo.svg)
 
 Automated PostgreSQL and MySQL backup restore testing on Kubernetes. RestoreJury checks recovered data in
 disposable namespaces and records recovery verdicts, timings and data age as durable audit evidence.
 
-![Recovery overview](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/recovery-overview.png)
+## Screenshots
+
+| Connect to the evidence API | Recovery overview |
+| :---: | :---: |
+| [![Connection screen](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-connect.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/connect.png) | [![Recovery overview](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-overview.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/recovery-overview.png) |
+| **Restore verdict and timings** | **Check results and evidence reports** |
+| [![Restore verdict and timings](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-run.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png) | [![Check results and evidence reports](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-report.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png) |
+
+Select a screenshot to view the full-size image.
 
 ## Features
 
@@ -33,7 +41,7 @@ kubectl label namespace restorejury-system pod-security.kubernetes.io/enforce=re
 kubectl -n restorejury-system create secret generic evidence-config --from-env-file=api.env
 kubectl -n restorejury-system create secret generic backup-reader --from-env-file=backup.env
 helm upgrade --install restorejury oci://ghcr.io/ahmershahdev/restorejury \
-  --version 1.0.2 --namespace restorejury-system \
+  --version 1.0.3 --namespace restorejury-system \
   --set api.existingSecret=evidence-config \
   --set 'operator.backupSecretNames[0]=backup-reader' --wait --timeout 5m
 kubectl -n restorejury-system get deployments,pods,services
@@ -47,8 +55,6 @@ kubectl -n restorejury-system port-forward svc/restorejury-api 8080:8080
 
 Authenticate using a read token or configured OIDC provider. Follow the
 [operations guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/operate.md) to create a `RestoreTrial`.
-
-![Restore run details](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png)
 
 ## Configuration
 
@@ -68,7 +74,7 @@ The chart includes a JSON values schema and the `RestoreTrial` and `TrialRun` CR
 ## Verify the signature
 
 ```sh
-cosign verify ghcr.io/ahmershahdev/restorejury:1.0.2 \
+cosign verify ghcr.io/ahmershahdev/restorejury:1.0.3 \
   --certificate-identity https://github.com/ahmershahdev/restorejury/.github/workflows/publish-helm.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

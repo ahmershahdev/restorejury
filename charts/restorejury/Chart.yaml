@@ -2,7 +2,7 @@ apiVersion: v2
 name: restorejury
 description: Scheduled database backup restore verification and evidence
 type: application
-version: 1.0.2
+version: 1.0.3
 appVersion: "1.0.0"
 kubeVersion: ">=1.30.0-0"
 home: https://restorejury.ahmershah.dev
@@ -25,7 +25,7 @@ annotations:
   artifacthub.io/operatorCapabilities: basic install
   artifacthub.io/changes: |
     - kind: changed
-      description: Dedicated Helm application-stack icon distinguishes the full chart from the OLM operator.
+      description: Compact package logo and four linked dashboard screenshots in a two-column grid.
   artifacthub.io/images: |
     - name: restorejury-operator
       image: ghcr.io/ahmershahdev/restorejury-operator:1.0.0

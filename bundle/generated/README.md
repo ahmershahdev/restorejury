@@ -1,11 +1,19 @@
 # RestoreJury operator
 
-![RestoreJury OLM operator logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/olm-logo.svg)
+![RestoreJury OLM operator logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-olm-logo.svg)
 
 RestoreJury schedules PostgreSQL and MySQL backup restore tests in isolated Kubernetes namespaces, checks the
 recovered data and records verdicts and recovery measurements.
 
-![Recovery overview](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/recovery-overview.png)
+## Screenshots
+
+| Connect to the evidence API | Recovery overview |
+| :---: | :---: |
+| [![Connection screen](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-connect.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/connect.png) | [![Recovery overview](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-overview.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/recovery-overview.png) |
+| **Restore verdict and timings** | **Check results and evidence reports** |
+| [![Restore verdict and timings](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-run.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png) | [![Check results and evidence reports](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-report.png)](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png) |
+
+Select a screenshot to view the full-size image.
 
 ## Operator capabilities
 
