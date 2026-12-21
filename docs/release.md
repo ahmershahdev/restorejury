@@ -44,13 +44,22 @@ AMD64 and ARM64 SBOMs and the signature on each runtime image index.
 
 ## Artifact Hub
 
-The release packages include Artifact Hub-compatible chart and CSV metadata. The repositories are ready
-for registration in the [Artifact Hub control panel](https://artifacthub.io/control-panel/repositories).
+The Helm chart and OLM operator repositories are registered in Artifact Hub. Chart-only packaging updates
+are published independently of runtime releases, with the application version and pinned image digests preserved.
 
 | Kind | Repository URL | Branch |
 | --- | --- | --- |
 | Helm charts | `oci://ghcr.io/ahmershahdev/restorejury` | — |
-| OLM operators | `https://github.com/ahmershahdev/restorejury/bundle` | `main` |
+| OLM operators | `https://github.com/ahmershahdev/restorejury/bundle/generated` | `main` |
 
-Artifact Hub indexes repositories after registration. Verified publisher metadata can be added using each
-repository ID provided by Artifact Hub. See the [repository guide](https://artifacthub.io/docs/topics/repositories/).
+The [Helm publishing workflow](https://github.com/ahmershahdev/restorejury/actions/workflows/publish-helm.yml)
+publishes and verifies ownership metadata, checks the runtime signatures and signs the new chart version.
+Artifact Hub reads the OLM repository metadata directly from Git.
+
+Verify chart version 1.0.1 with Cosign:
+
+```sh
+cosign verify ghcr.io/ahmershahdev/restorejury:1.0.1 \
+  --certificate-identity https://github.com/ahmershahdev/restorejury/.github/workflows/publish-helm.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```

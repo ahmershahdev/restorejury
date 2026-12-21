@@ -55,4 +55,4 @@ Target: 2027-03-14. Someone else can install it from Artifact Hub.
 - [x] kind demo with one good and one broken backup
 - [x] Install, operate and troubleshoot guides with screenshots
 - [x] v1.0.0 release
-- [ ] Artifact Hub listings
+- [x] Artifact Hub listings

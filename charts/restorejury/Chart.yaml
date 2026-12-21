@@ -2,7 +2,7 @@ apiVersion: v2
 name: restorejury
 description: Scheduled database backup restore verification and evidence
 type: application
-version: 1.0.0
+version: 1.0.1
 appVersion: "1.0.0"
 kubeVersion: ">=1.30.0-0"
 home: https://restorejury.ahmershah.dev
@@ -14,16 +14,70 @@ keywords:
   - recovery
   - postgres
   - mysql
+  - disaster-recovery
+maintainers:
+  - name: RestoreJury
+    url: https://github.com/ahmershahdev/restorejury
 annotations:
+  artifacthub.io/category: database
   artifacthub.io/license: Apache-2.0
   artifacthub.io/operator: "true"
+  artifacthub.io/operatorCapabilities: basic install
+  artifacthub.io/changes: |
+    - kind: added
+      description: Signed chart distribution, package documentation, screenshots and CRD reference.
   artifacthub.io/images: |
     - name: restorejury-operator
       image: ghcr.io/ahmershahdev/restorejury-operator:1.0.0
+      platforms: [linux/amd64, linux/arm64]
     - name: restorejury-api
       image: ghcr.io/ahmershahdev/restorejury-api:1.0.0
+      platforms: [linux/amd64, linux/arm64]
+  artifacthub.io/crds: |
+    - kind: RestoreTrial
+      version: v1alpha1
+      name: restoretrials.restorejury.ahmershah.dev
+      displayName: Restore trial
+      description: Backup source, schedule and validation checks.
+    - kind: TrialRun
+      version: v1alpha1
+      name: trialruns.restorejury.ahmershah.dev
+      displayName: Trial run
+      description: One isolated restore execution and its verdict.
+  artifacthub.io/crdsExamples: |
+    - apiVersion: restorejury.ahmershah.dev/v1alpha1
+      kind: RestoreTrial
+      metadata:
+        name: example
+      spec:
+        source:
+          bucket: example-backups
+          key: example.dump
+          sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          region: us-east-1
+          credentialSecret: backup-reader
+        engine: PostgreSQL
+        engineVersion: "18"
+        checks:
+          - name: count
+            query: SELECT 1
+            expected: "1"
+        timeLimitSeconds: 300
+  artifacthub.io/screenshots: |
+    - title: Recovery overview
+      url: https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/recovery-overview.png
+    - title: Run timings and evidence
+      url: https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png
+    - title: Connect to the evidence API
+      url: https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/connect.png
   artifacthub.io/links: |
     - name: Installation guide
       url: https://github.com/ahmershahdev/restorejury/blob/main/docs/install.md
     - name: Operations guide
       url: https://github.com/ahmershahdev/restorejury/blob/main/docs/operate.md
+    - name: Troubleshooting
+      url: https://github.com/ahmershahdev/restorejury/blob/main/docs/troubleshoot.md
+    - name: Release verification
+      url: https://github.com/ahmershahdev/restorejury/blob/main/docs/release.md
+    - name: support
+      url: https://github.com/ahmershahdev/restorejury/issues

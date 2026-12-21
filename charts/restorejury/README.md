@@ -1,24 +1,96 @@
 # RestoreJury
 
-RestoreJury schedules PostgreSQL and MySQL backup restore tests in isolated Kubernetes namespaces,
-runs read-only data checks and persists pass/fail/error evidence with recovery measurements.
+![RestoreJury logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/web/public/favicon.svg)
 
-## Install
+Automated PostgreSQL and MySQL backup restore testing on Kubernetes. RestoreJury checks recovered data in
+disposable namespaces and records recovery verdicts, timings and data age as durable audit evidence.
 
-Use Kubernetes 1.30 or later, a NetworkPolicy-capable CNI, a default StorageClass and a PostgreSQL
-evidence database. See the [installation guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/install.md)
-for the database and credential Secret setup.
+![Recovery overview](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/recovery-overview.png)
+
+## Features
+
+- Scheduled restore trials from S3-compatible storage with checksum and optional encryption verification.
+- Isolated workspaces with restricted Pod Security, network policies, quotas and automatic cleanup.
+- Read-only SQL checks, recovery time and data age measurements, and distinct Passed, Failed and Error verdicts.
+- PostgreSQL evidence store with a hash chain, dashboard, API, reports and notifications.
+
+## Prerequisites
+
+- Kubernetes 1.30+ with a NetworkPolicy-capable CNI and a default StorageClass.
+- Helm 4.3.3 or compatible and permission to install CRDs, RBAC and admission policies.
+- A reachable PostgreSQL evidence database and a read-only S3-compatible backup account.
+
+## Installation
+
+Create the namespace and configure the credentials in the
+[installation guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/install.md).
+Prepare `api.env` with the JDBC connection and distinct ingest and read tokens, and `backup.env` with
+read-only object storage credentials. Keep the files outside source control.
 
 ```sh
+kubectl create namespace restorejury-system
+kubectl label namespace restorejury-system pod-security.kubernetes.io/enforce=restricted
+kubectl -n restorejury-system create secret generic evidence-config --from-env-file=api.env
+kubectl -n restorejury-system create secret generic backup-reader --from-env-file=backup.env
 helm upgrade --install restorejury oci://ghcr.io/ahmershahdev/restorejury \
-  --version 1.0.0 --namespace restorejury-system --create-namespace \
+  --version 1.0.1 --namespace restorejury-system \
   --set api.existingSecret=evidence-config \
-  --set 'operator.backupSecretNames[0]=backup-reader'
+  --set 'operator.backupSecretNames[0]=backup-reader' --wait --timeout 5m
+kubectl -n restorejury-system get deployments,pods,services
 ```
 
-Configure the API credentials and backup reader Secret in the chosen namespace before installation.
-The chart's admission policy and RBAC constrain workspace mutations to isolated run namespaces.
-The evidence API and dashboard use a ClusterIP service with optional TLS ingress.
+Open the evidence dashboard at <http://localhost:8080/dashboard> using a local port-forward.
 
-Read the [operations guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/operate.md) and
-[troubleshooting guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/troubleshoot.md).
+```sh
+kubectl -n restorejury-system port-forward svc/restorejury-api 8080:8080
+```
+
+Authenticate using a read token or configured OIDC provider. Follow the
+[operations guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/operate.md) to create a `RestoreTrial`.
+
+![Restore run details](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png)
+
+## Configuration
+
+| Value | Default | Purpose |
+| --- | --- | --- |
+| `api.enabled` | `true` | Deploy evidence API and dashboard |
+| `api.existingSecret` | `""` | Evidence database and token Secret |
+| `operator.backupSecretNames` | `[]` | Allowed backup credential and encryption Secrets |
+| `operator.replicas` | `1` | Operator replicas |
+| `operator.stagingSize` | `5Gi` | Temporary staging storage limit |
+| `operator.evidenceEndpoint` | `""` | External evidence API endpoint |
+| `operator.evidenceSecret` | `""` | External evidence ingest token Secret |
+| `ingress.enabled` | `false` | Enable HTTPS ingress |
+
+The chart includes a JSON values schema and the `RestoreTrial` and `TrialRun` CRDs.
+
+## Verify the signature
+
+```sh
+cosign verify ghcr.io/ahmershahdev/restorejury:1.0.1 \
+  --certificate-identity https://github.com/ahmershahdev/restorejury/.github/workflows/publish-helm.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The default runtime images are pinned by digest. See the
+[release guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/release.md) for image signatures and SBOMs.
+
+## Upgrade and uninstall
+
+Use `helm upgrade --install` with your saved values. Apply changed CRDs explicitly before upgrading their
+schemas. Delete RestoreTrials and wait for TrialRun finalizer cleanup before uninstalling.
+
+```sh
+helm uninstall restorejury --namespace restorejury-system
+```
+
+The external evidence database and CRDs are retained.
+
+## Documentation
+
+- [Local kind demo](https://github.com/ahmershahdev/restorejury/blob/main/docs/demo.md)
+- [Troubleshooting](https://github.com/ahmershahdev/restorejury/blob/main/docs/troubleshoot.md)
+- [Source and support](https://github.com/ahmershahdev/restorejury)
+
+Licensed under [Apache-2.0](https://github.com/ahmershahdev/restorejury/blob/main/LICENSE).

@@ -136,7 +136,7 @@ Create the `evidence-config` and `backup-reader` Secrets first using the [instal
 
 ```sh
 helm upgrade --install restorejury oci://ghcr.io/ahmershahdev/restorejury \
-  --version 1.0.0 --namespace restorejury-system --create-namespace \
+  --version 1.0.1 --namespace restorejury-system --create-namespace \
   --set api.existingSecret=evidence-config \
   --set 'operator.backupSecretNames[0]=backup-reader'
 ```
@@ -212,7 +212,7 @@ production workload tests.
 ## Status
 
 [RestoreJury v1.0.0](https://github.com/ahmershahdev/restorejury/releases/tag/v1.0.0) is published with signed AMD64
-and ARM64 images, SPDX SBOMs, an OCI Helm chart and an OLM bundle. Artifact Hub registration remains outstanding.
+and ARM64 images, SPDX SBOMs, an OCI Helm chart and an OLM bundle. The repositories are registered on Artifact Hub.
 See the [roadmap](docs/roadmap.md) and [release verification](docs/release.md).
 
 ## Documentation
