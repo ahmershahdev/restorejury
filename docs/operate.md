@@ -83,7 +83,7 @@ The operator role can run integrity verification in the browser. To independentl
 JAR in a secure environment configured with the evidence database credentials:
 
 ```sh
-java -jar api/target/api-1.0.0.jar verify
+java -jar api/target/api-1.0.1.jar verify
 ```
 
 Record the reported count and chain head outside the evidence store. An invalid chain returns a nonzero status.

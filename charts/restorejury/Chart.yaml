@@ -2,8 +2,8 @@ apiVersion: v2
 name: restorejury
 description: Scheduled database backup restore verification and evidence
 type: application
-version: 1.0.3
-appVersion: "1.0.0"
+version: 1.0.4
+appVersion: "1.0.1"
 kubeVersion: ">=1.30.0-0"
 home: https://restorejury.ahmershah.dev
 icon: https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/helm-logo.svg
@@ -23,15 +23,16 @@ annotations:
   artifacthub.io/license: Apache-2.0
   artifacthub.io/operator: "true"
   artifacthub.io/operatorCapabilities: basic install
+  artifacthub.io/containsSecurityUpdates: "true"
   artifacthub.io/changes: |
-    - kind: changed
-      description: Compact package logo and four linked dashboard screenshots in a two-column grid.
+    - kind: security
+      description: Replace the Ubuntu runtime with a scanned Wolfi Java 21 runtime.
   artifacthub.io/images: |
     - name: restorejury-operator
-      image: ghcr.io/ahmershahdev/restorejury-operator:1.0.0
+      image: ghcr.io/ahmershahdev/restorejury-operator@sha256:d13f5ee87bb212e0ead7f59eeacce694e9570dfd5f87caec5765fdf178ba2779
       platforms: [linux/amd64, linux/arm64]
     - name: restorejury-api
-      image: ghcr.io/ahmershahdev/restorejury-api:1.0.0
+      image: ghcr.io/ahmershahdev/restorejury-api@sha256:1603b7703509b3860c096e96d343a2c9d407d164d49b102cbf2a780210b7ccff
       platforms: [linux/amd64, linux/arm64]
   artifacthub.io/crds: |
     - kind: RestoreTrial

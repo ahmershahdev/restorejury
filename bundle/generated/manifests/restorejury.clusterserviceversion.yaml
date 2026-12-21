@@ -1,7 +1,7 @@
 apiVersion: operators.coreos.com/v1alpha1
 kind: ClusterServiceVersion
 metadata:
-  name: restorejury.v1.0.0
+  name: restorejury.v1.0.1
   annotations:
     alm-examples: '[{"apiVersion": "restorejury.ahmershah.dev/v1alpha1", "kind": "RestoreTrial",
       "metadata": {"name": "example"}, "spec": {"source": {"bucket": "example-backups",
@@ -17,14 +17,14 @@ metadata:
       "1"}], "timeLimitSeconds": 300}}}]'
     capabilities: Basic Install
     categories: Database, Monitoring
-    containerImage: ghcr.io/ahmershahdev/restorejury-operator@sha256:bc01065910678b4eef19b72556121e198e4fba42cee2001fa5369aa7a7bd07f9
+    containerImage: ghcr.io/ahmershahdev/restorejury-operator@sha256:d13f5ee87bb212e0ead7f59eeacce694e9570dfd5f87caec5765fdf178ba2779
     description: Scheduled PostgreSQL and MySQL backup restore verification
     repository: https://github.com/ahmershahdev/restorejury
     support: RestoreJury
     artifacthub.io/category: database
     artifacthub.io/license: Apache-2.0
-    artifacthub.io/changes: "- kind: added\n  description: First stable restore verification\
-      \ operator for PostgreSQL and MySQL.\n"
+    artifacthub.io/changes: "- kind: security\n  description: Replace the Ubuntu runtime\
+      \ with a scanned Wolfi Java 21 runtime.\n"
     artifacthub.io/install: "Use Kubernetes 1.30+, a NetworkPolicy-capable CNI, a\
       \ default StorageClass, OLM and Operator SDK.\nPrepare a read-only backup credential\
       \ file as described in the\n[installation guide](https://github.com/ahmershahdev/restorejury/blob/main/docs/install.md#prepare-credentials).\n\
@@ -32,10 +32,10 @@ metadata:
       \ bundle.\n\n```sh\nkubectl create namespace restorejury-system\nkubectl label\
       \ namespace restorejury-system pod-security.kubernetes.io/enforce=restricted\n\
       kubectl -n restorejury-system create secret generic backup-reader --from-env-file=backup.env\n\
-      helm template restorejury oci://ghcr.io/ahmershahdev/restorejury --version 1.0.0\
+      helm template restorejury oci://ghcr.io/ahmershahdev/restorejury --version 1.0.4\
       \ \\\n  --namespace restorejury-system --set api.enabled=false \\\n  --show-only\
       \ templates/workspace-policy.yaml | kubectl apply -f -\noperator-sdk run bundle\
-      \ ghcr.io/ahmershahdev/restorejury-bundle:1.0.0 \\\n  --namespace restorejury-system\n\
+      \ ghcr.io/ahmershahdev/restorejury-bundle:1.0.1 \\\n  --namespace restorejury-system\n\
       kubectl -n restorejury-system create role restorejury-backup-reader \\\n  --verb=get\
       \ --resource=secrets --resource-name=backup-reader\nkubectl -n restorejury-system\
       \ create rolebinding restorejury-backup-reader \\\n  --role=restorejury-backup-reader\
@@ -45,6 +45,7 @@ metadata:
     artifacthub.io/screenshots: "- title: Recovery overview\n  url: https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/recovery-overview.png\n\
       - title: Run timings and evidence\n  url: https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/run-evidence.png\n\
       - title: Connect to the evidence API\n  url: https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/connect.png\n"
+    artifacthub.io/containsSecurityUpdates: 'true'
 spec:
   displayName: RestoreJury
   description: "# RestoreJury operator\n\n![RestoreJury OLM operator logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/readme-olm-logo.svg)\n\
@@ -68,18 +69,18 @@ spec:
     \ bundle.\n\n```sh\nkubectl create namespace restorejury-system\nkubectl label\
     \ namespace restorejury-system pod-security.kubernetes.io/enforce=restricted\n\
     kubectl -n restorejury-system create secret generic backup-reader --from-env-file=backup.env\n\
-    helm template restorejury oci://ghcr.io/ahmershahdev/restorejury --version 1.0.0\
+    helm template restorejury oci://ghcr.io/ahmershahdev/restorejury --version 1.0.4\
     \ \\\n  --namespace restorejury-system --set api.enabled=false \\\n  --show-only\
     \ templates/workspace-policy.yaml | kubectl apply -f -\noperator-sdk run bundle\
-    \ ghcr.io/ahmershahdev/restorejury-bundle:1.0.0 \\\n  --namespace restorejury-system\n\
+    \ ghcr.io/ahmershahdev/restorejury-bundle:1.0.1 \\\n  --namespace restorejury-system\n\
     kubectl -n restorejury-system create role restorejury-backup-reader \\\n  --verb=get\
     \ --resource=secrets --resource-name=backup-reader\nkubectl -n restorejury-system\
     \ create rolebinding restorejury-backup-reader \\\n  --role=restorejury-backup-reader\
     \ --serviceaccount=restorejury-system:restorejury-operator\n```\n\nThe OLM bundle\
     \ installs the operator and CRDs. Use the\n[Helm chart](https://artifacthub.io/packages/helm/restorejury/restorejury)\
     \ for the evidence API and dashboard.\n\n## Verify the bundle\n\n```sh\ncosign\
-    \ verify ghcr.io/ahmershahdev/restorejury-bundle:1.0.0 \\\n  --certificate-identity\
-    \ https://github.com/ahmershahdev/restorejury/.github/workflows/publish.yml@refs/tags/v1.0.0\
+    \ verify ghcr.io/ahmershahdev/restorejury-bundle:1.0.1 \\\n  --certificate-identity\
+    \ https://github.com/ahmershahdev/restorejury/.github/workflows/publish.yml@refs/tags/v1.0.1\
     \ \\\n  --certificate-oidc-issuer https://token.actions.githubusercontent.com\n\
     ```\n\n## Resources\n\n| Resource | Purpose |\n| --- | --- |\n| `RestoreTrial`\
     \ | Backup source, database engine, schedule, time limit and validation checks\
@@ -88,7 +89,7 @@ spec:
     \ to create trials.\nSee [troubleshooting](https://github.com/ahmershahdev/restorejury/blob/main/docs/troubleshoot.md)\
     \ and\n[release verification](https://github.com/ahmershahdev/restorejury/blob/main/docs/release.md).\n\
     \nLicensed under [Apache-2.0](https://github.com/ahmershahdev/restorejury/blob/main/LICENSE).\n"
-  version: 1.0.0
+  version: 1.0.1
   minKubeVersion: 1.30.0
   maturity: stable
   provider:
@@ -235,7 +236,7 @@ spec:
                   type: RuntimeDefault
               containers:
               - name: operator
-                image: ghcr.io/ahmershahdev/restorejury-operator@sha256:bc01065910678b4eef19b72556121e198e4fba42cee2001fa5369aa7a7bd07f9
+                image: ghcr.io/ahmershahdev/restorejury-operator@sha256:d13f5ee87bb212e0ead7f59eeacce694e9570dfd5f87caec5765fdf178ba2779
                 securityContext:
                   allowPrivilegeEscalation: false
                   readOnlyRootFilesystem: true
@@ -380,4 +381,4 @@ spec:
         description: dataAge
   relatedImages:
   - name: operator
-    image: ghcr.io/ahmershahdev/restorejury-operator@sha256:bc01065910678b4eef19b72556121e198e4fba42cee2001fa5369aa7a7bd07f9
+    image: ghcr.io/ahmershahdev/restorejury-operator@sha256:d13f5ee87bb212e0ead7f59eeacce694e9570dfd5f87caec5765fdf178ba2779

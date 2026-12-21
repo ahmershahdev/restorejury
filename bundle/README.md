@@ -33,10 +33,10 @@ Create the namespace, apply the workspace admission policy and install the signe
 kubectl create namespace restorejury-system
 kubectl label namespace restorejury-system pod-security.kubernetes.io/enforce=restricted
 kubectl -n restorejury-system create secret generic backup-reader --from-env-file=backup.env
-helm template restorejury oci://ghcr.io/ahmershahdev/restorejury --version 1.0.0 \
+helm template restorejury oci://ghcr.io/ahmershahdev/restorejury --version 1.0.4 \
   --namespace restorejury-system --set api.enabled=false \
   --show-only templates/workspace-policy.yaml | kubectl apply -f -
-operator-sdk run bundle ghcr.io/ahmershahdev/restorejury-bundle:1.0.0 \
+operator-sdk run bundle ghcr.io/ahmershahdev/restorejury-bundle:1.0.1 \
   --namespace restorejury-system
 kubectl -n restorejury-system create role restorejury-backup-reader \
   --verb=get --resource=secrets --resource-name=backup-reader
@@ -50,8 +50,8 @@ The OLM bundle installs the operator and CRDs. Use the
 ## Verify the bundle
 
 ```sh
-cosign verify ghcr.io/ahmershahdev/restorejury-bundle:1.0.0 \
-  --certificate-identity https://github.com/ahmershahdev/restorejury/.github/workflows/publish.yml@refs/tags/v1.0.0 \
+cosign verify ghcr.io/ahmershahdev/restorejury-bundle:1.0.1 \
+  --certificate-identity https://github.com/ahmershahdev/restorejury/.github/workflows/publish.yml@refs/tags/v1.0.1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

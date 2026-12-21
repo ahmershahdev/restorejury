@@ -1,35 +1,35 @@
 # Release and verify RestoreJury
 
-The [v1.0.0 release](https://github.com/ahmershahdev/restorejury/releases/tag/v1.0.0) contains the Helm chart,
+The [v1.0.1 release](https://github.com/ahmershahdev/restorejury/releases/tag/v1.0.1) contains the Helm chart,
 OLM bundle archive and SHA-256 checksums. The signed runtime images and operator bundle are public in GHCR.
 
 | Artifact | Reference |
 | --- | --- |
-| Operator image | `ghcr.io/ahmershahdev/restorejury-operator:1.0.0` |
-| API image | `ghcr.io/ahmershahdev/restorejury-api:1.0.0` |
-| Helm chart | `oci://ghcr.io/ahmershahdev/restorejury`, version `1.0.0` |
-| OLM bundle | `ghcr.io/ahmershahdev/restorejury-bundle:1.0.0` |
+| Operator image | `ghcr.io/ahmershahdev/restorejury-operator:1.0.1` |
+| API image | `ghcr.io/ahmershahdev/restorejury-api:1.0.1` |
+| Helm chart | `oci://ghcr.io/ahmershahdev/restorejury`, version `1.0.4` |
+| OLM bundle | `ghcr.io/ahmershahdev/restorejury-bundle:1.0.1` |
 
 Download the release archives and verify their checksums:
 
 ```sh
-gh release download v1.0.0 --repo ahmershahdev/restorejury
+gh release download v1.0.1 --repo ahmershahdev/restorejury
 sha256sum --check SHA256SUMS
 ```
 
 The OCI chart contains the same archive and pins both signed runtime image digests.
 
 ```sh
-helm pull oci://ghcr.io/ahmershahdev/restorejury --version 1.0.0
+helm pull oci://ghcr.io/ahmershahdev/restorejury --version 1.0.4
 ```
 
 Sigstore's keyless signatures use the publishing workflow's GitHub Actions identity. Verify either of the
 runtime images or the OLM bundle by replacing `image` with its registry reference.
 
 ```sh
-image=ghcr.io/ahmershahdev/restorejury-operator@sha256:bc01065910678b4eef19b72556121e198e4fba42cee2001fa5369aa7a7bd07f9
+image=ghcr.io/ahmershahdev/restorejury-operator@sha256:d13f5ee87bb212e0ead7f59eeacce694e9570dfd5f87caec5765fdf178ba2779
 cosign verify "$image" \
-  --certificate-identity 'https://github.com/ahmershahdev/restorejury/.github/workflows/publish.yml@refs/tags/v1.0.0' \
+  --certificate-identity 'https://github.com/ahmershahdev/restorejury/.github/workflows/publish.yml@refs/tags/v1.0.1' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -39,8 +39,8 @@ Inspect the SPDX SBOM for a platform of the signed image index:
 docker buildx imagetools inspect "$image" --format '{{ json (index .SBOM "linux/amd64").SPDX }}'
 ```
 
-The [publication workflow](https://github.com/ahmershahdev/restorejury/actions/runs/50669619656) verifies both
-AMD64 and ARM64 SBOMs and the signature on each runtime image index.
+The [publication workflow](https://github.com/ahmershahdev/restorejury/actions/runs/50836285481) verifies both
+AMD64 and ARM64 images with Trivy, their SBOMs and the signature on each runtime image index.
 
 ## Artifact Hub
 
@@ -58,10 +58,10 @@ The [Helm publishing workflow](https://github.com/ahmershahdev/restorejury/actio
 publishes and verifies ownership metadata, checks the runtime signatures and signs the new chart version.
 Artifact Hub reads the OLM repository metadata directly from Git.
 
-Verify chart version 1.0.3 with Cosign:
+Verify chart version 1.0.4 with Cosign:
 
 ```sh
-cosign verify ghcr.io/ahmershahdev/restorejury:1.0.3 \
+cosign verify ghcr.io/ahmershahdev/restorejury:1.0.4 \
   --certificate-identity https://github.com/ahmershahdev/restorejury/.github/workflows/publish-helm.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
