@@ -47,10 +47,12 @@ AMD64 and ARM64 SBOMs and the signature on each runtime image index.
 The Helm chart and OLM operator repositories are registered in Artifact Hub. Chart-only packaging updates
 are published independently of runtime releases, with the application version and pinned image digests preserved.
 
-| Kind | Repository URL | Branch |
-| --- | --- | --- |
-| Helm charts | `oci://ghcr.io/ahmershahdev/restorejury` | — |
-| OLM operators | `https://github.com/ahmershahdev/restorejury/bundle/generated` | `main` |
+| Kind | Artifact Hub package | Repository URL | Branch |
+| --- | --- | --- | --- |
+| Helm charts | [RestoreJury Helm](https://artifacthub.io/packages/helm/restorejury/restorejury) | `oci://ghcr.io/ahmershahdev/restorejury` | — |
+| OLM operators | [RestoreJury OLM](https://artifacthub.io/packages/olm/restorejury-operator/restorejury) | `https://github.com/ahmershahdev/restorejury/bundle/generated` | `main` |
+
+Artifact Hub indexes repositories periodically. The chart and bundle are available directly from GHCR while indexing runs.
 
 The [Helm publishing workflow](https://github.com/ahmershahdev/restorejury/actions/workflows/publish-helm.yml)
 publishes and verifies ownership metadata, checks the runtime signatures and signs the new chart version.
