@@ -41,7 +41,7 @@ kubectl label namespace restorejury-system pod-security.kubernetes.io/enforce=re
 kubectl -n restorejury-system create secret generic evidence-config --from-env-file=api.env
 kubectl -n restorejury-system create secret generic backup-reader --from-env-file=backup.env
 helm upgrade --install restorejury oci://ghcr.io/ahmershahdev/restorejury \
-  --version 1.0.3 --namespace restorejury-system \
+  --version 1.0.4 --namespace restorejury-system \
   --set api.existingSecret=evidence-config \
   --set 'operator.backupSecretNames[0]=backup-reader' --wait --timeout 5m
 kubectl -n restorejury-system get deployments,pods,services
@@ -74,7 +74,7 @@ The chart includes a JSON values schema and the `RestoreTrial` and `TrialRun` CR
 ## Verify the signature
 
 ```sh
-cosign verify ghcr.io/ahmershahdev/restorejury:1.0.3 \
+cosign verify ghcr.io/ahmershahdev/restorejury:1.0.4 \
   --certificate-identity https://github.com/ahmershahdev/restorejury/.github/workflows/publish-helm.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
