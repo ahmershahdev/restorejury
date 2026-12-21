@@ -1,0 +1,38 @@
+﻿name: Probe Java runtime security
+on:
+  push:
+    branches: [fix/harden-runtime-images]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime:
+          - eclipse-temurin:21-jre-alpine
+          - gcr.io/distroless/java21-debian13:nonroot
+          - bellsoft/liberica-runtime-container:jre-21-slim-musl
+          - cgr.dev/chainguard/jre:latest
+          - wolfi-java21
+    steps:
+      - name: Resolve candidate and scan all vulnerabilities
+        env:
+          RUNTIME: ${{ matrix.runtime }}
+        run: |
+          set -euo pipefail
+          if [[ "$RUNTIME" == wolfi-java21 ]]; then
+            printf 'FROM cgr.dev/chainguard/wolfi-base:latest\nRUN apk add --no-cache openjdk-21-jre\n' > Dockerfile
+            docker build -t wolfi-java21 .
+          else
+            docker buildx imagetools inspect "$RUNTIME" --format '{{json .Manifest}}' | jq -r '.digest'
+            docker pull "$RUNTIME"
+          fi
+          docker image inspect "$RUNTIME" --format '{{json .Config}}' | jq '{User,Entrypoint,Cmd,Env}'
+          docker run --rm --entrypoint java "$RUNTIME" -version || true
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+            ghcr.io/aquasecurity/trivy:0.77.0 image --scanners vuln --pkg-types os,library --format json "$RUNTIME" > report.json
+          jq '{targets: [.Results[]? | {Target, Type, vulnerabilities: (.Vulnerabilities // [] | length), packages: [(.Vulnerabilities // [])[] | {PkgName,InstalledVersion,FixedVersion,VulnerabilityID,Severity}]}]}' report.json
