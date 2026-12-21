@@ -1,4 +1,7 @@
-FROM eclipse-temurin:21-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25
+FROM cgr.dev/chainguard/wolfi-base@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5
+RUN apk add --no-cache openjdk-21-jre=21.0.13.1-r2
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+ENV PATH=${JAVA_HOME}/bin:${PATH}
 WORKDIR /app
 COPY --chown=10001:10001 api/target/api-*.jar /app/app.jar
 USER 10001:10001
