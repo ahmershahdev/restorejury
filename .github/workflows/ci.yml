@@ -97,6 +97,16 @@ jobs:
           docker buildx build --platform linux/amd64 --provenance=false --load -f operator/Dockerfile -t restorejury-operator:ci .
           docker buildx build --platform linux/amd64 --provenance=false --load -f api/Dockerfile -t restorejury-api:ci .
           kind load docker-image restorejury-operator:ci restorejury-api:ci --name restorejury-package
+      - name: Scan packaged runtime images
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          for component in operator api; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+              ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+              image --image-src docker --scanners vuln --pkg-types os,library --exit-code 1 \
+              --no-progress "restorejury-$component:ci"
+          done
       - name: Verify installed chart
         run: |
           curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o "$RUNNER_TEMP/helm.tar.gz"

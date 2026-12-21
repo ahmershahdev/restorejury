@@ -45,7 +45,8 @@ def owned_crd(crd, resources):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", default="1.0.0")
+    chart = yaml.safe_load((ROOT / "charts/restorejury/Chart.yaml").read_text(encoding="utf-8"))
+    parser.add_argument("--version", default=chart["appVersion"])
     args = parser.parse_args()
     objects = [obj for obj in yaml.safe_load_all(sys.stdin) if obj]
     deployment = next(obj for obj in objects if obj["kind"] == "Deployment")
@@ -63,6 +64,8 @@ def main():
     ]
     icon = base64.b64encode((ROOT / "docs/images/olm-logo.svg").read_bytes()).decode()
     readme = (ROOT / "bundle/README.md").read_text(encoding="utf-8")
+    readme = readme.replace(f"restorejury-bundle:{chart['appVersion']}", f"restorejury-bundle:{args.version}")
+    readme = readme.replace(f"@refs/tags/v{chart['appVersion']}", f"@refs/tags/v{args.version}")
     (BUNDLE / "README.md").write_text(readme, encoding="utf-8")
     csv = {
         "apiVersion": "operators.coreos.com/v1alpha1",
@@ -115,6 +118,12 @@ def main():
             "relatedImages": [{"name": "operator", "image": image}],
         },
     }
+    if args.version == "1.0.1":
+        annotations = csv["metadata"]["annotations"]
+        annotations["artifacthub.io/containsSecurityUpdates"] = "true"
+        annotations["artifacthub.io/changes"] = (
+            "- kind: security\n  description: Replace the Ubuntu runtime with a scanned Wolfi Java 21 runtime.\n"
+        )
     write_yaml(BUNDLE / "manifests/restorejury.clusterserviceversion.yaml", csv)
     write_yaml(BUNDLE / "metadata/annotations.yaml", {"annotations": {
         "operators.operatorframework.io.bundle.mediatype.v1": "registry+v1",

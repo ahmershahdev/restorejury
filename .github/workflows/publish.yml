@@ -82,6 +82,18 @@ jobs:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.7
+      - name: Scan both runtime architectures
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/restorejury-${{ matrix.component }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          for arch in amd64 arm64; do
+            docker run --rm -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+              ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+              image --image-src remote --platform "linux/$arch" --scanners vuln --pkg-types os,library \
+              --exit-code 1 --no-progress "$IMAGE@$DIGEST"
+          done
       - name: Verify platforms, sign and verify digest
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/restorejury-${{ matrix.component }}
@@ -127,7 +139,6 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          chart_version=$(awk '/^version:/ {print $2}' charts/restorejury/Chart.yaml)
           registry="ghcr.io/$OWNER"
           mkdir -p "$RUNNER_TEMP/release"
           curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o "$RUNNER_TEMP/helm.tar.gz"
@@ -155,14 +166,6 @@ jobs:
           "$helm" lint charts/restorejury --set api.existingSecret=fixture
           "$helm" template restorejury charts/restorejury --set api.enabled=false --include-crds |
             "$python" scripts/generate-bundle.py --version "$version"
-          "$helm" package charts/restorejury --destination "$RUNNER_TEMP/release"
-          echo "$GH_TOKEN" | "$helm" registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          "$helm" push "$RUNNER_TEMP/release/restorejury-$chart_version.tgz" "oci://$registry"
-          "$helm" pull "oci://$registry/restorejury" --version "$chart_version" --destination "$RUNNER_TEMP"
-          cmp "$RUNNER_TEMP/release/restorejury-$chart_version.tgz" "$RUNNER_TEMP/restorejury-$chart_version.tgz"
-          cosign sign --yes "$registry/restorejury:$chart_version"
-          cosign verify --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$registry/restorejury:$chart_version"
           bundle="$registry/restorejury-bundle:$version"
           docker buildx build --platform linux/amd64 --provenance=false --push --tag "$bundle" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -f bundle/Dockerfile bundle
           bundle_digest=$(docker buildx imagetools inspect "$bundle" --format '{{json .Manifest}}' | jq -er '.digest')
@@ -172,8 +175,8 @@ jobs:
           tar -czf "$RUNNER_TEMP/release/restorejury-bundle-$version.tar.gz" -C bundle/generated .
           (
             cd "$RUNNER_TEMP/release"
-            sha256sum "restorejury-$chart_version.tgz" "restorejury-bundle-$version.tar.gz" > SHA256SUMS
+            sha256sum "restorejury-bundle-$version.tar.gz" > SHA256SUMS
           )
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "RestoreJury $GITHUB_REF_NAME" --generate-notes \
-            "$RUNNER_TEMP/release/restorejury-$version.tgz" "$RUNNER_TEMP/release/restorejury-bundle-$version.tar.gz" \
+            "$RUNNER_TEMP/release/restorejury-bundle-$version.tar.gz" \
             "$RUNNER_TEMP/release/SHA256SUMS"
