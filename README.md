@@ -139,7 +139,7 @@ Create the `evidence-config` and `backup-reader` Secrets first using the [instal
 
 ```sh
 helm upgrade --install restorejury oci://ghcr.io/ahmershahdev/restorejury \
-  --version 1.0.1 --namespace restorejury-system --create-namespace \
+  --version 1.0.2 --namespace restorejury-system --create-namespace \
   --set api.existingSecret=evidence-config \
   --set 'operator.backupSecretNames[0]=backup-reader'
 ```

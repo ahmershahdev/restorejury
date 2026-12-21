@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="RestoreJury Helm application stack">
+  <rect width="64" height="64" rx="15" fill="#b6f36b"/>
+  <g fill="none" stroke="#152319" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m10 21 22-12 22 12-22 12z"/>
+    <path d="m10 32 22 12 13-7M10 43l22 12 10-5.5"/>
+  </g>
+  <circle cx="48" cy="45" r="12" fill="#152319" stroke="#b6f36b" stroke-width="2.5"/>
+  <path d="m42.5 45 4 4 7-8" fill="none" stroke="#b6f36b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

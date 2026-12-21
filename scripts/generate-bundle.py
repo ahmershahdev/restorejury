@@ -61,7 +61,7 @@ def main():
         {"kind": kind, "version": "v1"} for kind in
         ["Namespace", "Pod", "PersistentVolumeClaim", "ResourceQuota", "NetworkPolicy"]
     ]
-    icon = base64.b64encode((ROOT / "web/public/favicon.svg").read_bytes()).decode()
+    icon = base64.b64encode((ROOT / "docs/images/olm-logo.svg").read_bytes()).decode()
     readme = (ROOT / "bundle/README.md").read_text(encoding="utf-8")
     (BUNDLE / "README.md").write_text(readme, encoding="utf-8")
     csv = {

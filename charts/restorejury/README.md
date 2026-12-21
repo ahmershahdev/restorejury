@@ -1,6 +1,6 @@
 # RestoreJury
 
-![RestoreJury logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/web/public/favicon.svg)
+![RestoreJury Helm chart logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/helm-logo.svg)
 
 Automated PostgreSQL and MySQL backup restore testing on Kubernetes. RestoreJury checks recovered data in
 disposable namespaces and records recovery verdicts, timings and data age as durable audit evidence.
@@ -33,7 +33,7 @@ kubectl label namespace restorejury-system pod-security.kubernetes.io/enforce=re
 kubectl -n restorejury-system create secret generic evidence-config --from-env-file=api.env
 kubectl -n restorejury-system create secret generic backup-reader --from-env-file=backup.env
 helm upgrade --install restorejury oci://ghcr.io/ahmershahdev/restorejury \
-  --version 1.0.1 --namespace restorejury-system \
+  --version 1.0.2 --namespace restorejury-system \
   --set api.existingSecret=evidence-config \
   --set 'operator.backupSecretNames[0]=backup-reader' --wait --timeout 5m
 kubectl -n restorejury-system get deployments,pods,services
@@ -68,7 +68,7 @@ The chart includes a JSON values schema and the `RestoreTrial` and `TrialRun` CR
 ## Verify the signature
 
 ```sh
-cosign verify ghcr.io/ahmershahdev/restorejury:1.0.1 \
+cosign verify ghcr.io/ahmershahdev/restorejury:1.0.2 \
   --certificate-identity https://github.com/ahmershahdev/restorejury/.github/workflows/publish-helm.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

@@ -1,5 +1,7 @@
 # RestoreJury operator
 
+![RestoreJury OLM operator logo](https://raw.githubusercontent.com/ahmershahdev/restorejury/main/docs/images/olm-logo.svg)
+
 RestoreJury schedules PostgreSQL and MySQL backup restore tests in isolated Kubernetes namespaces, checks the
 recovered data and records verdicts and recovery measurements.
 
