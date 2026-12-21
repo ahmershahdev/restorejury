@@ -75,12 +75,22 @@ def main():
                 "description": "Scheduled PostgreSQL and MySQL backup restore verification",
                 "repository": REPO,
                 "support": "RestoreJury",
+                "artifacthub.io/category": "database",
+                "artifacthub.io/license": "Apache-2.0",
+                "artifacthub.io/changes": "- kind: added\n  description: First stable restore verification operator for PostgreSQL and MySQL.\n",
+                "artifacthub.io/install": (ROOT / "bundle/README.md").read_text(encoding="utf-8").split(
+                    "## Install using OLM\n\n", 1)[1].split("\n## Verify the bundle", 1)[0],
+                "artifacthub.io/screenshots": yaml.safe_dump([
+                    {"title": title, "url": f"{REPO.replace('github.com', 'raw.githubusercontent.com')}/main/docs/images/{name}.png"}
+                    for title, name in [("Recovery overview", "recovery-overview"),
+                                        ("Run timings and evidence", "run-evidence"),
+                                        ("Connect to the evidence API", "connect")]
+                ], sort_keys=False),
             },
         },
         "spec": {
             "displayName": "RestoreJury",
-            "description": "Verify backups by restoring them into disposable Kubernetes namespaces. "
-                           "Run read-only checks and record recovery verdicts and measurements.",
+            "description": (ROOT / "bundle/README.md").read_text(encoding="utf-8"),
             "version": args.version,
             "minKubeVersion": "1.30.0",
             "maturity": "stable",
